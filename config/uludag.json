@@ -1,0 +1,16 @@
+{
+  "name": "uludag",
+  "title": "Uludağ ve çevresi (Bursa)",
+  "bbox": { "west": 29.02, "south": 40.03, "east": 29.38, "north": 40.24 },
+  "resolution_m": 30,
+  "observer": {
+    "lat": 40.07,
+    "lon": 29.22,
+    "height_m": 1.7,
+    "snap_to_highest_within_m": 300
+  },
+  "viewshed": {
+    "max_distance_m": 20000,
+    "target_height_m": 0.0
+  }
+}

@@ -1,0 +1,13 @@
+noto-sans-old-turkic.woff2
+  Yazı tipi: Noto Sans Old Turkic (Google / Noto projesi)
+  Lisans: SIL Open Font License 1.1 (OFL) — ücretsiz, ticari kullanım dahil; yazı tipi tek başına satılamaz.
+  Kaynak: https://fonts.google.com/noto/specimen/Noto+Sans+Old+Turkic
+  İndirilen dosya: Google Fonts'un yalnız Göktürk harflerini (U+10C00–10C48, U+205A, U+2E30) içeren alt kümesi, 3.816 bayt.
+  İndirme tarihi: 10.12.2026
+  Kullanıldığı yer: service/static/acilis.html (açılışın başlık ekranındaki kitabe arka planı)
+
+Kitabe metni (acilis.html içinde, KITABE sabiti):
+  Bilge Kağan yazıtı, 36–38. satırlar, Unicode Göktürk harfleriyle. Okuma: bitig.kz (Kazakistan Kültür ve Enformasyon
+  Bakanlığı Dil Komitesi sitesi). Aynı metin Wikipedia "Old Turkic script" sayfasının "Sample text" bölümünde; metin oradan
+  harf harf alındı ve bir betikle karşılaştırıldı. Taşın kırık yerleri ("----") ve iki kırık arasında kalan tek bir harf atıldı.
+  Yazıt 8. yüzyıla ait; metnin kendisi kamu malıdır.

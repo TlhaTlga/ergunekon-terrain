@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ergunekon</title>
+<link rel="icon" href="logo/favicon.svg" type="image/svg+xml">
+<!--
+  AÇILIŞ SAYFASI (service/static/acilis.html). Ana adres (http://127.0.0.1:8000/) bunu verir; service/app.py, acilis().
+  Sonundaki "Uygulamaya gir" düğmesi haritaya (index.html) götürür.
+
+  Akış (kaydırma yok, her şey zamanla kendiliğinden oynar):
+    1) bayrak → ay-yıldız soldan sağa geçip aynalanır (ters ay-yıldız) → kararma → Atatürk fotoğrafı   (≈12 sn, "Geç" ile atlanır)
+    2) silah sahnesi: ateş, sürgü geri kayar, kovan fırlar, dönen kurşun hedefi vurur                  (8 sn)
+    3) ERGUNEKON başlık ekranı: kitabe arka planı, logo, "Uygulamaya gir"
+  Silah sahnesinin her anı tek bir sayının (p: 0 → 1) fonksiyonu; p zamanla ilerler.
+
+  Dışarıdan gelenler (hepsi açık lisanslı, künyeleri yanlarındaki KAYNAK.txt dosyalarında):
+    - lib/models/glock.obj   tabanca modeli (OpenGameArt, CC0)
+    - lib/hdri/…hdr          metal yansımaları için stüdyo ışığı (Poly Haven, CC0)
+    - lib/ataturk/…jpg       Atatürk, Ağustos 1925 (Genelkurmay yayını, kamu malı; Commons kopyası yapay zekâyla netleştirilmiş)
+    - lib/fonts/…woff2       Göktürk harfleri (Noto Sans Old Turkic, OFL)
+  Kodla yapılanlar: bayrak (Türk Bayrağı Kanunu ölçüleriyle SVG), kurşun (9 mm FMJ profili, LatheGeometry) ve üstündeki
+  yiv izleri, kovan, namludaki yivler, duman, hedef, kitabe taşı dokusu.
+-->
+<style>
+html,body{margin:0;background:#07090a;color:#e9e3d4;font:14px/1.5 Inter,system-ui,sans-serif}
+body{height:100vh;overflow:hidden}   /* sayfa kaymaz: sahne zamanla kendiliğinden oynar */
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 50%,rgba(0,0,0,.7) 100%)}
+.prog{position:fixed;left:0;top:0;height:2px;background:#b2382a;width:0}
+button{position:fixed;right:24px;bottom:18px;font:inherit;font-size:12px;letter-spacing:.2em;text-transform:uppercase;cursor:pointer;
+  background:transparent;color:#f3ecdc;border:1.5px solid #b2382a;border-radius:3px;padding:8px 18px}
+button:focus-visible{outline:2px solid #f3ecdc;outline-offset:3px}
+/* Başlık ekranı: hedef vurulunca 3B sahnenin üstüne kapanan ayrı bir "sayfa". Görünürlüğü q'ya bağlı (JS). */
+.title{position:fixed;inset:0;z-index:5;background:#101213;overflow:hidden;opacity:0;visibility:hidden;display:grid;place-items:center;text-align:center}
+.title .in{width:min(92vw,1100px);position:relative}               /* yazı ve logo, kitabe katmanının önünde */
+/* ---- Kitabe katmanı: koyu bazalt taş + üstüne oyulmuş Göktürk yazısı (Bilge Kağan yazıtı, 36–38. satırlar) ----
+   Taş dokusu: SVG "feTurbulence" gürültüsü (rastgele ama yumuşak lekeler) + ortası hafif açık bir ışık.
+   Yazı tipi: Noto Sans Old Turkic (Google, OFL lisansı), lib/fonts içinde; yalnız Göktürk harflerini içerir (3,8 KB). */
+@font-face{font-family:'Gokturk';src:url(lib/fonts/noto-sans-old-turkic.woff2) format('woff2');font-display:block}
+.stone{position:absolute;inset:0;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 45%,rgba(120,110,95,.16),transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='900'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .02' numOctaves='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .6  0 0 0 0 .57  0 0 0 0 .52  0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .6  0 0 0 0 .57  0 0 0 0 .52  0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
+    linear-gradient(160deg,#1a1b1c,#0e1011 60%,#141516)}
+.stone::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 80% 75% at 50% 50%,transparent 40%,rgba(0,0,0,.65))}  /* kenarlar koyulaşır */
+/* Yazıt dikey satırlarla yazılır: satır yukarıdan aşağı okunur, satırlar sağdan sola dizilir. Bunu yapmak için yatay
+   (sağdan sola) bir metin kutusunu 90° sola çeviriyoruz: satırın sağ ucu (başlangıcı) yukarı, alttaki satır sağa gelir. */
+.kitabe{position:absolute;left:50%;top:50%;width:100vh;height:100vw;transform:translate(-50%,-50%) rotate(-90deg);
+  display:flex;flex-direction:row-reverse;flex-wrap:wrap-reverse;align-content:space-between;gap:0 .55em;padding:2.5vh 1.5vw;
+  font:clamp(22px,2.6vw,34px)/1.7 'Gokturk',sans-serif;color:rgba(214,196,160,.10);
+  text-shadow:0 1px 0 rgba(255,240,210,.06),0 -1px 1px rgba(0,0,0,.85);       /* oyuk etkisi: altı açık, üstü gölge */
+  -webkit-mask-image:radial-gradient(ellipse 44% 40% at 50% 52%,rgba(0,0,0,.08),#000 85%);
+          mask-image:radial-gradient(ellipse 44% 40% at 50% 52%,rgba(0,0,0,.08),#000 85%);   /* yazının arkası daha soluk */
+  user-select:none}
+.kitabe span{white-space:nowrap;unicode-bidi:isolate}
+.stone,.kitabe{transition:none}
+.title .logo{display:block;width:clamp(84px,11vw,128px);height:auto;margin:0 auto 26px}   /* logo: dağdan çıkan bozkurt (logo/) */
+.title h1{margin:0;font-size:clamp(38px,9vw,116px);font-weight:600;letter-spacing:.32em;margin-right:-.32em;line-height:1;color:#f3ecdc;text-shadow:0 0 28px rgba(178,56,42,.35)}
+.title h1 span{display:inline-block;will-change:opacity,transform,filter}
+.title .bar{height:2px;margin:22px auto 16px;background:linear-gradient(90deg,transparent,#b2382a,transparent);width:0}
+.title .sub{font-size:clamp(13px,1.6vw,17px);letter-spacing:.08em;color:#cfc7b4}
+.title .sub2{font-size:clamp(11px,1.1vw,13px);letter-spacing:.32em;text-transform:uppercase;color:#8f8a7d;margin-top:6px}
+.title a{display:inline-block;margin-top:34px;color:#f3ecdc;text-decoration:none;border:1.5px solid #b2382a;border-radius:3px;padding:12px 34px;font-size:13px;font-weight:600;letter-spacing:.3em;text-transform:uppercase}
+.title a:hover,.title a:focus-visible{background:#b2382a;outline:none}
+/* ---- Açılış: bayrak → ters ay-yıldız → kararma → Atatürk → silah sahnesi ----
+   Zamana bağlı, kendiliğinden oynar. Her şeyin üstünde durur. */
+.acilis{position:fixed;inset:0;z-index:20;background:#000;display:grid;place-items:center}
+/* Bayrak ekranı tamamen doldurur: "slice" = en-boy oranını koru, taşan kısmı kırp (dar/dikey ekranda kenarlar kesilir) */
+.acilis svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.acilis .perde{position:absolute;inset:0;background:#000;opacity:0}
+.acilis img{position:absolute;left:50%;top:50%;height:88vh;transform:translate(-50%,-50%);opacity:0;
+  -webkit-mask-image:radial-gradient(ellipse 62% 60% at 50% 46%,#000 55%,transparent 100%);
+          mask-image:radial-gradient(ellipse 62% 60% at 50% 46%,#000 55%,transparent 100%)}   /* kenarlar siyaha erir */
+.acilis .gec{position:absolute;right:24px;bottom:18px;z-index:1}
+</style>
+</head>
+<body>
+<!-- Açılış sahnesi. Bayrak Türk Bayrağı Kanunu ölçüleriyle SVG olarak çizilir (G = en = 800, boy 1,5 G = 1200):
+     dış ay dairesi merkez 425, yarıçap 200; iç ay dairesi merkez 475, yarıçap 160; yıldızın çevrel dairesi yarıçap 100. -->
+<section class="acilis" id="acilis" aria-label="Açılış: Türk bayrağı ve Atatürk">
+  <svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs><linearGradient id="bIsik" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#000" stop-opacity=".18"/><stop offset=".3" stop-color="#fff" stop-opacity=".06"/>
+      <stop offset=".65" stop-color="#000" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity=".2"/>
+    </linearGradient></defs>
+    <rect width="1200" height="800" fill="#E30A17"/>
+    <g id="bAmblem">
+      <circle cx="425" cy="400" r="200" fill="#fff"/>
+      <circle cx="475" cy="400" r="160" fill="#E30A17"/>
+      <polygon fill="#fff" points="583.334,400 764.235,458.779 652.431,304.894 652.431,495.106 764.235,341.221"/>
+    </g>
+    <rect width="1200" height="800" fill="url(#bIsik)"/>
+  </svg>
+  <div class="perde" id="bPerde"></div>
+  <img id="bFoto" src="lib/ataturk/ataturk-1925.jpg" alt="Mustafa Kemal Atatürk, Ağustos 1925">
+  <button class="gec" id="bGec" type="button">Geç</button>
+</section>
+<script>
+// ---------------------------------------------------------------------------------------------------------------
+// Açılış sahnesi (zamana bağlı). Ayrıntılı açıklama: docs/06-servis.md.
+// Her şey bir fonksiyonun içinde: buradaki adlar (seg, ease…) aşağıdaki 3B kodun adlarıyla karışmasın.
+// ---------------------------------------------------------------------------------------------------------------
+(() => {
+  // Zaman çizelgesi (saniye):
+  //   0–1,2 bayrak durur · 1,2–3,6 ay-yıldız soldan sağa geçip aynalanır (ters ay-yıldız: zulme karşı direniş)
+  //   3,6–4,4 ters hâliyle durur · 4,4–6 kararır · 6–8 Atatürk belirir · 8–10,5 kalır · 10,5–12 silah sahnesine açılır
+  const T = { gec0: 1.2, gec1: 3.6, kar0: 4.4, kar1: 6.0, foto1: 8.0, son0: 10.5, son1: 12.0 };
+  const seg = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+  const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  // Ayna geçişi: amblem kendi ortası etrafında yatayda cos(π·g) ile ölçeklenir (1 → −1, yani ayna görüntüsü),
+  // ortası da bayrağın ortasına (600) göre simetrik noktaya kayar. Yarı yolda ölçek 0: dönen madalyon gibi.
+  const ORTA0 = (225 + 764.235) / 2, ORTA1 = 1200 - ORTA0;
+  const kok = document.getElementById('acilis'), amblem = document.getElementById('bAmblem');
+  const perde = document.getElementById('bPerde'), foto = document.getElementById('bFoto');
+    let bas = performance.now(), bitti = false;
+  function ciz(t) {
+    const g = ease(seg(t, T.gec0, T.gec1));
+    amblem.setAttribute('transform', `translate(${ORTA0 + (ORTA1 - ORTA0) * g} 0) scale(${Math.cos(Math.PI * g)} 1) translate(${-ORTA0} 0)`);
+    perde.style.opacity = ease(seg(t, T.kar0, T.kar1));
+    foto.style.opacity = ease(seg(t, T.kar1, T.foto1));
+    kok.style.opacity = 1 - ease(seg(t, T.son0, T.son1));         // en sonda bütün katman silinir, altta silah sahnesi
+  }
+  // Bitince silah sahnesini başlat. 3B kod (modül) henüz yüklenmediyse bayrak bırakılır; modül yüklenince kendisi başlar.
+  function bitir() { bitti = true; kok.style.display = 'none'; window.__acilisBitti = true; window.__oynat?.(); }
+  function kare(now) { if (bitti) return; const t = (now - bas) / 1000; ciz(t); if (t >= T.son1) bitir(); else requestAnimationFrame(kare); }
+  requestAnimationFrame(kare);
+  // "Geç": açılışı atla, doğrudan silah sahnesine
+  document.getElementById('bGec').addEventListener('click', () => { bas = performance.now() - T.son0 * 1000; });
+  // Denemek için: açılışın belli bir saniyesine git (bittiyse yeniden başlatır)
+  window.__setIntro = (t) => { bas = performance.now() - t * 1000; if (bitti) { bitti = false; kok.style.display = ''; requestAnimationFrame(kare); } };
+})();
+</script>
+<canvas id="c" aria-label="3B sahne: namlu ucundan dönerek çıkan kurşun hedefin tam ortasını vuruyor"></canvas>
+<div class="vig"></div>
+<div class="prog" id="prog"></div>
+<section class="title" id="title" aria-labelledby="tName">
+  <div class="stone" id="stone" aria-hidden="true"></div>
+  <div class="kitabe" id="kitabe" aria-hidden="true" lang="otk" dir="rtl"></div>
+  <div class="in">
+    <img class="logo" id="logo" src="logo/logo-acik.svg" alt="">
+    <h1 id="tName" aria-label="Ergunekon"></h1>
+    <div class="bar" id="tBar"></div>
+    <div class="sub" id="tSub">Açıklanabilir arazi karar destek sistemi</div>
+    <div class="sub2" id="tSub2">Eğitim ve planlama simülatörü</div>
+    <a href="index.html" id="tGo">Uygulamaya gir</a>
+  </div>
+</section>
+
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+// three.js eklentileri (lib/jsm, MIT): HDR okuyucu ve görüntü sonrası efektler
+import { RGBELoader } from './lib/jsm/loaders/RGBELoader.js';
+import { EffectComposer } from './lib/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from './lib/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from './lib/jsm/postprocessing/UnrealBloomPass.js';
+import { BokehPass } from './lib/jsm/postprocessing/BokehPass.js';
+import { OutputPass } from './lib/jsm/postprocessing/OutputPass.js';
+
+// ---------------------------------------------------------------- çizici ve sahne (birim: santimetre)
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;               // film benzeri ton eşleme: parlaklar yumuşak doyar
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+// arka plan: ortası hafif aydınlık koyu bir degrade (stüdyo fonu)
+scene.background = (() => { const c = document.createElement('canvas'); c.width = 2; c.height = 256; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#050607'); gr.addColorStop(.55, '#1a1d20'); gr.addColorStop(1, '#060708');
+  g.fillStyle = gr; g.fillRect(0, 0, 2, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+scene.fog = new THREE.Fog(0x07090a, 60, 900);                     // uzak atış alanı karanlıkta kaybolsun
+const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 4000);
+
+// Ortam yansıması: metal, çevresini yansıtarak "metal" görünür. Görünmez bir stüdyo kurup (koyu duvarlar + birkaç beyaz
+// ışık paneli) onu bir kez ortam haritasına çeviriyoruz (PMREM: farklı pürüzlülükler için önceden bulanıklaştırılmış).
+{
+  const env = new THREE.Scene();
+  env.add(new THREE.Mesh(new THREE.BoxGeometry(100, 100, 100), new THREE.MeshBasicMaterial({ color: 0x111316, side: THREE.BackSide })));
+  const panel = (w, h, x, y, z, ry, rx, c = 0xffffff) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.rotation.set(rx, ry, 0); env.add(m);
+  };
+  panel(40, 8, 0, 45, 0, 0, Math.PI / 2, 0xf4efe6);               // tavan şerit ışık
+  panel(14, 30, -45, 5, 10, Math.PI / 2, 0, 0xdfe7f0);           // sol yumuşak kutu (soğuk)
+  panel(10, 26, 45, 0, -15, -Math.PI / 2, 0, 0xffe2c0);          // sağ yumuşak kutu (sıcak)
+  panel(30, 3, 0, -10, -45, 0, 0, 0x888888);                     // arka zayıf şerit
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(env, 0.03).texture;           // HDRI gelene kadar yedek
+  // Gerçek stüdyo ışığı (Poly Haven, CC0; lib/hdri/KAYNAK.txt). 360° bir fotoğraf: her yöndeki ışığın gerçek parlaklığını
+  // taşır (HDR). Metal, bu gerçek ışık kutularını ve pencereleri yansıtınca gözümüz onu "gerçek metal" diye okur.
+  // Arka plan olarak GÖSTERMİYORUZ: yalnız yansımalarda ve dolaylı ışıkta var.
+  new RGBELoader().load('./lib/hdri/studio_small_09_1k.hdr', (hdr) => {
+    scene.environment = pm.fromEquirectangular(hdr).texture; hdr.dispose();
+    scene.environmentRotation.set(0, 1.9, 0);                     // ışık kutusu namlunun yanına gelsin
+  });
+  scene.environmentIntensity = 0.32;
+}
+const key = new THREE.DirectionalLight(0xfff1e0, 1.4); key.position.set(10, 12, 6); key.castShadow = true; scene.add(key);
+const rim = new THREE.DirectionalLight(0xbcd2ff, 1.8); rim.position.set(-10, 6, -12); scene.add(rim);
+const top = new THREE.SpotLight(0xffffff, 220, 60, 0.5, 0.8, 2); top.position.set(2, 16, -4); top.target.position.set(0, 0, -5); scene.add(top, top.target);   // üstten kenar ışığı: kızağın hatları parlasın
+scene.add(new THREE.HemisphereLight(0x2a2f36, 0x050505, 0.6));
+
+// ---------------------------------------------------------------- kodla dokular (canvas'a çizilip doku yapılır)
+function canvasTex(w, h, draw, repeat) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
+  return t;
+}
+const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+// Fırçalanmış metal: ince uzun çizikler → pürüzlülük haritası (çizik yerleri biraz daha mat)
+const brushed = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#6a6a6a'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2600; i++) { const v = 80 + rnd() * 90; g.strokeStyle = `rgba(${v},${v},${v},.35)`; g.beginPath(); const y = rnd() * h, x = rnd() * w; g.moveTo(x, y); g.lineTo(x + 40 + rnd() * 160, y + (rnd() - .5) * 2); g.stroke(); }
+}, [2, 2]);
+// Ahşap tahta
+const wood = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#6b4a2e'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 160; i++) { g.strokeStyle = `rgba(${40 + rnd() * 50},${25 + rnd() * 30},${10 + rnd() * 20},.35)`; g.lineWidth = 1 + rnd() * 3; g.beginPath(); const x = rnd() * w; g.moveTo(x, 0); g.bezierCurveTo(x + 20 * (rnd() - .5), h / 3, x + 20 * (rnd() - .5), 2 * h / 3, x + 10 * (rnd() - .5), h); g.stroke(); }
+});
+// Hedef kâğıdı: 10 halka, ortada "X". Halka numaraları ISSF tabancası tarzı (görsel, ölçü değil)
+const paper = canvasTex(1024, 1024, (g, w, h) => {
+  g.fillStyle = '#efe9dc'; g.fillRect(0, 0, w, h);
+  const cx = w / 2, cy = h / 2;
+  for (let r = 10; r >= 1; r--) {
+    const rad = r * 46;
+    g.beginPath(); g.arc(cx, cy, rad, 0, Math.PI * 2);
+    g.fillStyle = r <= 6 ? '#16181a' : '#efe9dc'; g.fill();
+    g.lineWidth = 2.5; g.strokeStyle = r <= 6 ? '#efe9dc' : '#16181a'; g.stroke();
+    const n = 11 - r; if (n <= 8) {
+      g.font = '600 26px Inter,Arial'; g.fillStyle = r <= 6 ? '#efe9dc' : '#16181a'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(n, cx, cy - rad + 23); g.fillText(n, cx, cy + rad - 23); g.fillText(n, cx - rad + 23, cy); g.fillText(n, cx + rad - 23, cy);
+    }
+  }
+  g.strokeStyle = '#efe9dc'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx - 12, cy - 12); g.lineTo(cx + 12, cy + 12); g.moveTo(cx + 12, cy - 12); g.lineTo(cx - 12, cy + 12); g.stroke();
+  // kâğıt dokusu
+  for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(0,0,0,${rnd() * .05})`; g.fillRect(rnd() * w, rnd() * h, 1.5, 1.5); }
+});
+const glow = canvasTex(128, 128, (g, w) => {
+  const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+  gr.addColorStop(0, 'rgba(255,255,240,1)'); gr.addColorStop(.25, 'rgba(255,200,90,.9)'); gr.addColorStop(.6, 'rgba(255,110,30,.35)'); gr.addColorStop(1, 'rgba(255,80,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, w);
+});
+const smokeTex = canvasTex(128, 128, (g, w) => {
+  for (let i = 0; i < 40; i++) { const x = w / 2 + (rnd() - .5) * 50, y = w / 2 + (rnd() - .5) * 50, r = 12 + rnd() * 30;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(200,200,200,.12)'); gr.addColorStop(1, 'rgba(200,200,200,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); }
+});
+
+// ---------------------------------------------------------------- tabanca kızağı + namlu (namlu ağzı z = 0, ateş yönü +z)
+const steel = new THREE.MeshPhysicalMaterial({ color: 0x8b8f94, metalness: 1, roughness: 0.32, roughnessMap: brushed });
+const slideMat = new THREE.MeshPhysicalMaterial({ color: 0x15171a, metalness: 0.75, roughness: 0.38, roughnessMap: brushed, clearcoat: 0.25, clearcoatRoughness: 0.5 });
+const boreMat = new THREE.MeshStandardMaterial({ color: 0x3a3c40, metalness: 1, roughness: 0.45, side: THREE.DoubleSide });
+function rrect(s, x, y, w, h, r) { s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h); s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r); s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); }
+const gun = new THREE.Group(); scene.add(gun);
+// Eski, kodla çizilmiş silah: model dosyası yüklenemezse yedek olarak görünür. Yivli namlu içi (rifling) ise iki durumda da kullanılır.
+const old = new THREE.Group(), rifling = new THREE.Group(); gun.add(old, rifling);
+{
+  // Kızak kesiti: yuvarlatılmış dikdörtgen, içinde namlu için delik. 14 cm geriye uzatılır; ön kenar bevel ile yuvarlanır.
+  const sh = new THREE.Shape(); rrect(sh, -1.3, -1.05, 2.6, 2.9, 0.35);
+  const hole = new THREE.Path(); hole.absarc(0, 0, 0.74, 0, Math.PI * 2, true); sh.holes.push(hole);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 14, bevelEnabled: true, bevelThickness: 0.18, bevelSize: 0.16, bevelSegments: 6, curveSegments: 48 });
+  g.translate(0, 0, -14 - 0.35);
+  const slide = new THREE.Mesh(g, slideMat); slide.castShadow = true; old.add(slide);
+  // namlu: içi boş boru (halka kesit uzatılır), ağız kenarı hafif yuvarlatılmış ("crown")
+  const ring = new THREE.Shape(); ring.absarc(0, 0, 0.7, 0, Math.PI * 2, false);
+  const bore = new THREE.Path(); bore.absarc(0, 0, 0.45, 0, Math.PI * 2, true); ring.holes.push(bore);
+  const bg = new THREE.ExtrudeGeometry(ring, { depth: 13, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 4, curveSegments: 64 });
+  bg.translate(0, 0, -13 - 0.12);
+  const barrel = new THREE.Mesh(bg, steel); old.add(barrel);
+  const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.452, 0.452, 13, 48, 1, true).rotateX(Math.PI / 2).translate(0, 0, -6.6), boreMat); rifling.add(inner);
+  // Yivler: namlu içinde 6 sarmal sırt. Sarmal: açı = z'ye göre doğrusal artar (25 cm'de 360°), yarıçap sabit.
+  class Helix extends THREE.Curve {
+    constructor(a0) { super(); this.a0 = a0; }
+    getPoint(t, out = new THREE.Vector3()) { const z = -12.9 + t * 12.85, a = this.a0 + (z / 25) * Math.PI * 2; return out.set(Math.cos(a) * 0.43, Math.sin(a) * 0.43, z); }
+  }
+  for (let k = 0; k < 6; k++) rifling.add(new THREE.Mesh(new THREE.TubeGeometry(new Helix(k * Math.PI / 3), 80, 0.04, 6), boreMat));
+  // arpacık (nişan) ve ön tırtıllar
+  const sight = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.45, 0.7), slideMat); sight.position.set(0, 2.0, -1.1); old.add(sight);
+  // Gövde (polimer, mat): kızağın altında, önü kızaktan 0,6 cm geride. Önünde yay kılavuz çubuğunun ucu görünür.
+  const polymer = new THREE.MeshPhysicalMaterial({ color: 0x232527, roughness: 0.75, metalness: 0, sheen: 0.4, sheenRoughness: 0.8, sheenColor: 0x444444 });
+  const fs = new THREE.Shape(); rrect(fs, -1.22, -2.55, 2.44, 1.55, 0.3);
+  const rod = new THREE.Path(); rod.absarc(0, -1.75, 0.34, 0, Math.PI * 2, true); fs.holes.push(rod);
+  const fg = new THREE.ExtrudeGeometry(fs, { depth: 12, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.12, bevelSegments: 5, curveSegments: 32 });
+  fg.translate(0, 0, -12 - 0.85); const frame = new THREE.Mesh(fg, polymer); frame.castShadow = true; old.add(frame);
+  const guide = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 4, 32).rotateX(Math.PI / 2).translate(0, -1.75, -2.9), steel); old.add(guide);
+  const guideHole = new THREE.Mesh(new THREE.CircleGeometry(0.13, 24), new THREE.MeshBasicMaterial({ color: 0x050505 })); guideHole.position.set(0, -1.75, -0.89); old.add(guideHole);
+  // alt ray (aksesuar rayı) dişleri
+  for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.22, 0.45), polymer); r.position.set(0, -2.7, -2.0 - i * 0.9); old.add(r); }
+  // fişek atma penceresi: kızağın üstünde, arkada; içinden namlu yatağının (hood) çeliği görünür
+  const port = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.05, 3.2), new THREE.MeshBasicMaterial({ color: 0x050505 })); port.position.set(0.05, 1.86, -9.5); old.add(port);
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.08, 2.6), steel); hood.position.set(0.05, 1.83, -9.5); old.add(hood);
+  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.07, 16), new THREE.MeshBasicMaterial({ color: 0xffffff })); dot.position.set(0, 2.08, -0.74); old.add(dot);
+  for (let i = 0; i < 7; i++) for (const sx of [-1, 1]) {
+    const ser = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.0, 0.12), slideMat); ser.position.set(sx * 1.47, 0.4, -4.2 - i * 0.32); old.add(ser);
+  }
+}
+
+// ---------------------------------------------------------------- hazır tabanca modeli (lib/models/glock.obj)
+// "High Poly Glock-18" — locarem, OpenGameArt, CC0 (kamu malı). ~15 bin köşe, dokusuz; malzemeleri burada veriyoruz.
+// OBJ, düz metin bir 3B biçim: "v x y z" köşe, "vn" yüzey normali (ışığın nasıl yansıyacağını belirler), "f a/b/c ..." yüz,
+// "usemtl ad" o satırdan sonraki yüzlerin hangi malzeme grubuna ait olduğu. Küçük olduğu için kendi okuyucumuzu yazdık.
+function parseOBJ(txt) {
+  const v = [], n = [], groups = new Map(); let cur = null;
+  for (const line of txt.split('\n')) {
+    const t = line.trim().split(/\s+/);
+    if (t[0] === 'v') v.push(+t[1], +t[2], +t[3]);
+    else if (t[0] === 'vn') n.push(+t[1], +t[2], +t[3]);
+    else if (t[0] === 'usemtl') { cur = t[1]; if (!groups.has(cur)) groups.set(cur, { p: [], n: [], vi: [] }); }
+    else if (t[0] === 'f') {
+      const g = groups.get(cur), ids = t.slice(1).map((s) => s.split('/'));
+      for (let k = 1; k + 1 < ids.length; k++) for (const id of [ids[0], ids[k], ids[k + 1]]) {   // çokgeni üçgen yelpazesine böl
+        const vi = (+id[0] - 1) * 3, ni = (+id[2] - 1) * 3;
+        g.p.push(v[vi], v[vi + 1], v[vi + 2]); g.n.push(n[ni], n[ni + 1], n[ni + 2]); g.vi.push(+id[0]);
+      }
+    }
+  }
+  return groups;
+}
+// Bir malzeme grubunu "bağlı parçalara" ayırır: ortak köşesi olan üçgenler aynı parçadır (birleşim-bulma / union-find).
+// Model sürgüyü, gövdeyi, tetik korkuluğunu ayrı ayrı kapalı parçalar olarak çizmiş; böylece onları birbirinden ayırabiliyoruz.
+function splitParts(g) {
+  const par = new Map(), find = (a) => { while (par.get(a) !== a) { par.set(a, par.get(par.get(a))); a = par.get(a); } return a; };
+  for (const id of g.vi) if (!par.has(id)) par.set(id, id);
+  for (let j = 0; j < g.vi.length; j += 3) { const r = find(g.vi[j]); par.set(find(g.vi[j + 1]), r); par.set(find(g.vi[j + 2]), find(g.vi[j])); }
+  const parts = new Map();
+  for (let j = 0, t = 0; j < g.vi.length; j += 3, t++) {
+    const r = find(g.vi[j]); if (!parts.has(r)) parts.set(r, { p: [], n: [], maxZ: -1e9, cnt: 0 });
+    const q = parts.get(r); q.p.push(...g.p.slice(t * 9, t * 9 + 9)); q.n.push(...g.n.slice(t * 9, t * 9 + 9)); q.cnt++;
+    q.maxZ = Math.max(q.maxZ, g.p[t * 9 + 2], g.p[t * 9 + 5], g.p[t * 9 + 8]);
+  }
+  return [...parts.values()];
+}
+// Modelin ekseni bizimkinden farklı: modelde x = boy (namlu −x yönünde), z = yükseklik (yukarı −z), y = genişlik.
+// Bizde namlu ağzı z = 0'da, ateş yönü +z, yukarı +y. Dönüşüm: X = y, Y = −z, Z = −x (sağ el kuralı korunur).
+// Ölçek: namlu deliğinin modeldeki yarıçapı 0,17 birim; kurşunumuzun yarıçapı 0,451 cm → 1 birim ≈ 2,7 cm
+// (delik kurşuna otursun diye). Bu ölçekte sürgü ~2,2 cm geniş; silah boyu ~24 cm (gerçek Glock ~18,6 cm, biraz uzun).
+// bore: namlu ekseninin modeldeki (y, z) yeri — namlu ağzındaki halkanın merkezinden ölçüldü. front: namlu ağzının x'i.
+// slideTop: bir parça tamamen bu yükseklikten yukarıdaysa (−z yukarı) sürgüye aittir: sürgü, nişanlar, tırtıllar.
+const GUNM = { k: 2.7, bore: [-0.2478, -2.0514], front: -3.9445, slideTop: -1.6 };
+// Hareketli takımlar: sürgü (geri kayar), namlu (önce az geri kayar, sonra eğilir), gövde (yerinde kalır).
+const gunModel = new THREE.Group(), gSlide = new THREE.Group(), gBarrel = new THREE.Group(); gun.add(gunModel); gunModel.add(gSlide, gBarrel);
+let gunReady = false;
+fetch('lib/models/glock.obj').then((r) => r.ok ? r.text() : Promise.reject(r.status)).then((txt) => {
+  const debug = new URLSearchParams(location.search).has('gunDebug');
+  let i = 0;
+  for (const [name, g] of parseOBJ(txt)) {
+    const parts = splitParts(g), biggest = Math.max(...parts.map((q) => q.cnt));
+    for (const q of parts) {
+      // hangi takım? namlu grubunun büyük parçası namludur (küçüğü gövdedeki sürgü durdurma kolu); üstte kalanlar sürgüdür
+      const role = name === 'Material.005' && q.cnt === biggest ? 'barrel' : q.maxZ <= GUNM.slideTop ? 'slide' : 'frame';
+      const P = new Float32Array(q.p.length), N = new Float32Array(q.n.length);
+      for (let j = 0; j < q.p.length; j += 3) {
+        const x = q.p[j], y = q.p[j + 1], z = q.p[j + 2];
+        P[j] = (y - GUNM.bore[0]) * GUNM.k; P[j + 1] = -(z - GUNM.bore[1]) * GUNM.k; P[j + 2] = -(x - GUNM.front) * GUNM.k;
+        N[j] = q.n[j + 1]; N[j + 1] = -q.n[j + 2]; N[j + 2] = -q.n[j];
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+      geo.normalizeNormals();
+      const mat = debug ? new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL((i++ % 9) / 9, 0.8, 0.5), roughness: 0.6 })
+                        : role === 'barrel' ? gunBarrel : role === 'slide' ? (name === 'Material.006' ? slideBodyMat : gunSteel) : name === 'Material.005' ? gunSteel : gunPoly;
+      const m = new THREE.Mesh(geo, mat); m.name = name + ':' + role; m.castShadow = true;
+      (role === 'barrel' ? gBarrel : role === 'slide' ? gSlide : gunModel).add(m);
+    }
+  }
+  gBarrel.add(rifling);                                             // yivli iç yüzey namluyla birlikte hareket eder
+  gSlide.add(port);                                                 // fişek atma penceresi sürgünün üstünde
+  old.visible = false; gunReady = true;                             // model geldi: eski çizimi gizle
+}).catch((e) => console.warn('tabanca modeli yüklenemedi, eski çizim kullanılıyor:', e));
+// Malzemeler (modelin dokusu/UV'si kullanılmıyor; yüzey görünümünü yalnız malzeme ayarları veriyor):
+//  sürgü: Cerakote/nitrür kaplı çelik — koyu, yarı mat, hafif metalik. Gövde: mat siyah polimer (plastik), kumaş gibi yumuşak
+//  parlama ("sheen"). Namlu: daha açık, fırçalanmış çelik (sürgü geri kayınca açıkta görünür).
+const gunSteel = new THREE.MeshPhysicalMaterial({ color: 0x1c1e21, metalness: 0.55, roughness: 0.5, clearcoat: 0.1, clearcoatRoughness: 0.7 });   // yarı mat: tepe ışığı sert patlamasın
+const gunPoly = new THREE.MeshPhysicalMaterial({ color: 0x1e2022, metalness: 0, roughness: 0.78, sheen: 0.5, sheenRoughness: 0.7, sheenColor: 0x3c3e40 });
+const gunBarrel = new THREE.MeshPhysicalMaterial({ color: 0x6e7176, metalness: 1, roughness: 0.34 });
+
+// ---------------------------------------------------------------- fişek atma penceresi (modelde yok, biz ekliyoruz)
+// Glock'ta sürgünün sağ üst köşesinde, arkaya yakın bir pencere vardır: boş kovan buradan dışarı atılır.
+// Modeli kesip delmek (CSG) için ayrı bir kütüphane gerekirdi. Onun yerine "şablon tamponu" (stencil buffer) hilesi:
+//  1) Önce pencerenin ağzını (üst + sağ yüz) görünmez çiziyoruz; renk yazmıyor, yalnız şablona "1" yazıyor.
+//  2) Sürgünün gövdesi "şablon 1 olan yere çizme" kuralıyla çiziliyor → orada sürgü yüzeyi yok, yani delik açılmış oluyor.
+//  3) Deliğin içinden, sürgünün içindeki koyu duvarlar (içten görünen bir kutu) ve modelin kendi namlusu görünüyor.
+// Hepsi sürgünün çocuğu: sürgü geri kayınca pencere de onunla gider; altından namlunun fişek yatağı görünür.
+const SLIDE = { top: 1.165, right: 1.1, portZ0: -11.6, portZ1: -15.0, portX0: -0.25, portDown: 0.75 };
+const port = new THREE.Group();
+const slideBodyMat = new THREE.MeshPhysicalMaterial({ color: 0x1c1e21, metalness: 0.55, roughness: 0.5, clearcoat: 0.1, clearcoatRoughness: 0.7,
+  stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc });   // şablonu yalnız okur (1 olan yere çizmez)
+{
+  const len = SLIDE.portZ0 - SLIDE.portZ1, zc = (SLIDE.portZ0 + SLIDE.portZ1) / 2, w = SLIDE.right - SLIDE.portX0;
+  const mask = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, stencilWrite: true, stencilRef: 1,
+    stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp, side: THREE.DoubleSide });
+  const mTop = new THREE.Mesh(new THREE.PlaneGeometry(w, len).rotateX(-Math.PI / 2), mask); mTop.position.set(SLIDE.portX0 + w / 2, SLIDE.top + 0.01, zc);
+  const mSide = new THREE.Mesh(new THREE.PlaneGeometry(len, SLIDE.portDown).rotateY(Math.PI / 2), mask); mSide.position.set(SLIDE.right + 0.01, SLIDE.top - SLIDE.portDown / 2, zc);
+  mTop.renderOrder = mSide.renderOrder = -1;                         // şablon, sürgüden ÖNCE yazılmalı
+  // içerisi: sürgünün iç duvarları (koyu, mat). Kutuyu içten gördüğümüz için BackSide.
+  const wall = new THREE.MeshStandardMaterial({ color: 0x0b0c0d, roughness: 0.85, metalness: 0.3, side: THREE.BackSide });
+  const inner = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 1.4, len - 0.02), wall); inner.position.set(SLIDE.portX0 + w / 2 - 0.1, SLIDE.top - 0.7, zc);
+  port.add(mTop, mSide, inner);
+}
+// ---------------------------------------------------------------- boş kovan (9×19 mm pirinç)
+// Gerçek ölçüler (cm): çap 0,965 (taban) → 0,953 (ağız), boy 1,915. Tabanda çıkarıcı tırnağın tuttuğu oluk ve kenar (rim) var.
+// Profil yarıçap–boy çifti olarak verilir ve eksen etrafında döndürülür (LatheGeometry). İçi boş: ağızdan içeri bakılabilir.
+const casing = new THREE.Group();
+{
+  const pts = [[0, 0], [0.4, 0], [0.4825, 0.02], [0.4825, 0.11], [0.40, 0.14], [0.40, 0.2], [0.4825, 0.24], [0.4765, 1.915],
+               [0.452, 1.915], [0.452, 0.3], [0, 0.3]].map(([r, y]) => new THREE.Vector2(r, y));
+  const brass = new THREE.MeshPhysicalMaterial({ color: 0xc9953f, metalness: 1, roughness: 0.28, side: THREE.DoubleSide });
+  const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 48).rotateX(Math.PI / 2).translate(0, 0, -0.96), brass);  // eksen z, merkez ortada
+  const primer = new THREE.Mesh(new THREE.CircleGeometry(0.22, 32), new THREE.MeshPhysicalMaterial({ color: 0xb8b6b0, metalness: 1, roughness: 0.35 }));
+  primer.position.z = -0.965; primer.rotation.y = Math.PI;                                       // tabandaki kapsül
+  casing.add(body, primer); casing.visible = false; gun.add(casing);
+}
+
+window.__gun = { gunModel, gSlide, gBarrel, old, rifling, casing, GUNM };                     // denemek için
+
+// ---------------------------------------------------------------- kurşun: 9×19 mm, 124 grain tam ceketli (FMJ)
+// Gerçek ölçüler (santimetre): çap 0,902, boy 1,55. Arkada 0,67 cm'lik silindir ("yatak yüzeyi": namluya sürtünen kısım),
+// önde yuvarlak burun. Taban açık: ceketin kıvrık kenarının içinde kurşun çekirdek görünür.
+// Yiv izleri: namludaki 6 sırt (set) ceketi ezip 6 oluk açar. Oluklar eksene göre eğiktir; eğim açısı = atan(π·çap / tur boyu)
+// = atan(π · 0,902 / 25,4) ≈ 6,4°. Oluklar yalnız yatak yüzeyinde olur; burun namluya değmez.
+const BUL = { r: 0.451, len: 1.55, bear: 0.70, twist: 25.4 };
+const bullet = new THREE.Group(); scene.add(bullet);
+{
+  // Profil: (yarıçap, eksen boyunca y). Taban kenarı hafif yuvarlak ("topuk"), burun yay (ogive) biçiminde.
+  const pts = [new THREE.Vector2(0.36, 0.0), new THREE.Vector2(0.42, 0.0), new THREE.Vector2(0.44, 0.006), new THREE.Vector2(0.449, 0.02), new THREE.Vector2(BUL.r, 0.04)];
+  for (let i = 1; i <= 12; i++) pts.push(new THREE.Vector2(BUL.r, 0.04 + (BUL.bear - 0.04) * i / 12));
+  for (let i = 1; i <= 40; i++) {                                // burun: yarıçap cos'a göre azalır, ucu küçük bir düzlük (meplat)
+    const a = (i / 40) * Math.PI / 2;
+    pts.push(new THREE.Vector2(Math.max(0.035, BUL.r * Math.cos(a) ** 0.82), BUL.bear + (BUL.len - BUL.bear) * Math.sin(a)));
+  }
+  pts.push(new THREE.Vector2(0, BUL.len));
+  const g = new THREE.LatheGeometry(pts, 160);
+  // Doku koordinatı: u = çevre (0–1), v = eksen boyunca GERÇEK uzunluk oranı (y / boy). Böylece doku milimetre ölçeğinde
+  // her yerde aynı sıklıkta kalır (LatheGeometry'nin kendi v'si nokta sırasına göre: sık noktalı yerde doku sıkışırdı).
+  const pos = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < pos.count; i++) uv.setY(i, pos.getY(i) / BUL.len);
+  g.rotateX(Math.PI / 2);                                         // ekseni y'den z'ye: burun +z'ye baksın
+  g.computeVertexNormals();
+
+  // ---- dokular: yükseklik → normal haritası, pürüzlülük, renk (hepsi 1024 × 1024, kodla)
+  const W = 1024, H = 1024, vy = (v) => (1 - v) * H;              // tuvalde üst kenar = burun (v = 1)
+  const vB0 = 0.0, vB1 = BUL.bear / BUL.len;                     // oluklar tabandan yatak yüzeyinin sonuna kadar           // yatak yüzeyinin v aralığı
+  const shift = (1 / BUL.twist) * (BUL.len);                      // v 0→1 boyunca çevrede kayma (tur cinsinden)
+  const LAND = 0.045;                                             // oluk genişliği: ~1,3 mm / 28,3 mm çevre
+  const grooves = (g2, fill, extraW = 0) => {                    // 6 eğik oluğu (paralelkenar) çiz; kenardan taşanı sarmala
+    for (let k = 0; k < 6; k++) for (const wrap of [-1, 0, 1]) {
+      const u0 = k / 6 + 0.03 + wrap, uA = u0 + shift * vB0, uB = u0 + shift * vB1, w = LAND + extraW;
+      g2.fillStyle = fill; g2.beginPath();
+      g2.moveTo(uA * W, vy(vB0)); g2.lineTo((uA + w) * W, vy(vB0)); g2.lineTo((uB + w) * W, vy(vB1) + 10); g2.lineTo(uB * W, vy(vB1) + 10); g2.fill();
+    }
+  };
+  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return [c, c.getContext('2d', { willReadFrequently: true })]; };
+  // 1) yükseklik: düz yüzey 0,5; oluklar çukur; torna izleri (çevre boyunca ince halkalar) çok hafif
+  const [hc, hg] = mk(); hg.fillStyle = 'rgb(128,128,128)'; hg.fillRect(0, 0, W, H);
+  for (let y = 0; y < H; y += 2) { const v = 118 + rnd() * 20; hg.fillStyle = `rgba(${v},${v},${v},.25)`; hg.fillRect(0, y, W, 1); }
+  hg.filter = 'blur(2.4px)'; grooves(hg, 'rgb(62,62,62)'); hg.filter = 'none';
+  // oluğun burun tarafı sığlaşarak biter (namlu girişinde kurşun tam oturmadan önceki iz)
+  const fade = hg.createLinearGradient(0, vy(vB1) - 6, 0, vy(vB1) + 40); fade.addColorStop(0, 'rgba(128,128,128,1)'); fade.addColorStop(1, 'rgba(128,128,128,0)');
+  hg.fillStyle = fade; hg.fillRect(0, vy(vB1) - 6, W, 46);
+  // yükseklikten normal haritası (Sobel türevi): yüzeyin her pikseldeki eğimi → ışığın nasıl kırılacağı
+  const hd = hg.getImageData(0, 0, W, H).data, [nc, ng] = mk(), nim = ng.createImageData(W, H), S = 2.2;
+  const hAt = (x, y) => hd[(((y + H) % H) * W + ((x + W) % W)) * 4] / 255;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const dx = (hAt(x + 1, y) - hAt(x - 1, y)) * S, dy = (hAt(x, y + 1) - hAt(x, y - 1)) * S, l = Math.hypot(dx, dy, 1), k = (y * W + x) * 4;
+    nim.data[k] = (-dx / l * 0.5 + 0.5) * 255; nim.data[k + 1] = (dy / l * 0.5 + 0.5) * 255; nim.data[k + 2] = (1 / l * 0.5 + 0.5) * 255; nim.data[k + 3] = 255;
+  }
+  ng.putImageData(nim, 0, 0);
+  // 2) pürüzlülük (yeşil kanal okunur): genel 0,2; parmak izi/oksit lekeleri; oluk içi daha mat ve boyuna çizikli
+  const [rc, rg] = mk(); rg.fillStyle = 'rgb(74,74,74)'; rg.fillRect(0, 0, W, H);
+  for (let i = 0; i < 40; i++) { const x = rnd() * W, y = rnd() * H, r = 30 + rnd() * 110, gr = rg.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(110,110,110,${0.12 + rnd() * .2})`); gr.addColorStop(1, 'rgba(110,110,110,0)'); rg.fillStyle = gr; rg.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  for (let y = 0; y < H; y += 3) { const v = 40 + rnd() * 30; rg.fillStyle = `rgba(${v},${v},${v},.35)`; rg.fillRect(0, y, W, 1); }
+  rg.filter = 'blur(1px)'; grooves(rg, 'rgb(72,72,72)'); rg.filter = 'none';
+  for (let i = 0; i < 260; i++) { const k = Math.floor(rnd() * 6), u0 = k / 6 + 0.03 + rnd() * LAND; rg.strokeStyle = `rgba(150,150,150,${rnd() * .5})`; rg.lineWidth = 0.7;
+    rg.beginPath(); rg.moveTo((u0 + shift * vB0) * W, vy(vB0)); rg.lineTo((u0 + shift * vB1) * W, vy(vB1)); rg.stroke(); }
+  // 3) renk: "gilding metal" (%95 bakır, %5 çinko) ceket; olukta ezilip açılmış taze metal daha açık ve pembemsi;
+  //    tabana yakın hafif kararma; burnun ucu tornadan parlatılmış gibi biraz açık
+  const [cc, cg] = mk(); cg.fillStyle = '#c4835a'; cg.fillRect(0, 0, W, H);
+  const tarn = cg.createLinearGradient(0, H, 0, vy(0.25)); tarn.addColorStop(0, 'rgba(70,35,20,.35)'); tarn.addColorStop(1, 'rgba(70,35,20,0)'); cg.fillStyle = tarn; cg.fillRect(0, 0, W, H);
+  for (let i = 0; i < 30; i++) { const x = rnd() * W, y = rnd() * H, r = 20 + rnd() * 80, gr = cg.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(90,50,30,${rnd() * .18})`); gr.addColorStop(1, 'rgba(90,50,30,0)'); cg.fillStyle = gr; cg.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  cg.filter = 'blur(1.2px)'; grooves(cg, 'rgba(240,170,135,.22)'); cg.filter = 'none';
+  const tip = cg.createLinearGradient(0, 0, 0, vy(0.85)); tip.addColorStop(0, 'rgba(255,215,180,.25)'); tip.addColorStop(1, 'rgba(255,215,180,0)'); cg.fillStyle = tip; cg.fillRect(0, 0, W, vy(0.85));
+  const tex = (c, srgb) => { const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 16; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const jacket = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff, map: tex(cc, true), metalness: 1, roughness: 1, roughnessMap: tex(rc), normalMap: tex(nc), normalScale: new THREE.Vector2(1.4, 1.4),
+    anisotropy: 0.3, anisotropyRotation: 0,                       // yönlü parlama: torna izleri boyunca (çevre yönünde) uzayan ışık çizgisi
+  });
+  const m = new THREE.Mesh(g, jacket); m.castShadow = true; bullet.add(m);
+  // taban: ceketin içe kıvrık kenarı (halka) ve açıkta kalan kurşun çekirdek (mat, hafif oksitli gri, biraz içeride)
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.03, 12, 96), new THREE.MeshPhysicalMaterial({ color: 0xa8693f, metalness: 1, roughness: 0.5 })); rim.position.z = 0.005; bullet.add(rim);
+  const leadTex = canvasTex(256, 256, (g2, w) => { g2.fillStyle = '#3f4143'; g2.fillRect(0, 0, w, w); for (let i = 0; i < 4000; i++) { const v = 45 + rnd() * 45; g2.fillStyle = `rgba(${v},${v},${v + 4},.3)`; g2.fillRect(rnd() * w, rnd() * w, 2, 2); } });
+  const lead = new THREE.Mesh(new THREE.CircleGeometry(0.37, 64), new THREE.MeshStandardMaterial({ map: leadTex, metalness: 0.3, roughness: 0.88 }));
+  lead.rotation.y = Math.PI; lead.position.z = 0.03; bullet.add(lead);
+}
+// Kurşunu izleyen ışıklar (sinema "takip ışığı"): yumuşak kenarlı iki spot. Biri üst-yandan ana ışık, diğeri arkadan
+// kenar ışığı: kurşunun silüetinde ince parlak bir çizgi çizer. Gerçekçiliği en çok bu kenar çizgisi verir.
+const bKey = new THREE.SpotLight(0xfff1e2, 0, 20, 0.5, 1, 2); bKey.castShadow = false; scene.add(bKey, bKey.target);
+const bRim = new THREE.SpotLight(0xcfe0ff, 0, 20, 0.5, 1, 2); scene.add(bRim, bRim.target);
+// ağzı ateşi + ateşin sahneyi aydınlatması
+const flashLight = new THREE.PointLight(0xffa040, 0, 40, 2); flashLight.position.set(0, 0, 1.5); scene.add(flashLight);
+const flashes = [...Array(7)].map((_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 })); s.userData = { z: 0.6 + i * 0.75, k: 1.6 - i * 0.16, j: (rnd() - .5) * .4 }; scene.add(s); return s; });
+const smoke = [...Array(46)].map(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, depthWrite: false, transparent: true, opacity: 0, color: 0x9a9690 })); const a = rnd() * Math.PI * 2, f = rnd();
+  s.userData = { d: new THREE.Vector3(Math.cos(a) * (0.4 + f), Math.sin(a) * (0.4 + f) + 0.15, 0.6 + rnd() * 2.2), r: rnd() }; scene.add(s); return s; });
+// pencere dumanı: sürgü açılınca fişek yatağındaki sıcak barut gazı pencereden ince bir duman olarak çıkar (silahın çocuğu)
+const portSmoke = [...Array(14)].map(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, depthWrite: false, transparent: true, opacity: 0, color: 0xa8a49c }));
+  s.userData = { d: new THREE.Vector3(0.4 + rnd() * 1.2, 0.8 + rnd() * 1.6, (rnd() - 0.6) * 1.4), r: rnd(), t0: rnd() * 0.012 }; gun.add(s); return s; });
+// hız çizgileri (kovalama kamerasında hava akışı hissi)
+const streakGeo = new THREE.BufferGeometry(); const SN = 90; const sPos = new Float32Array(SN * 6), sSeed = [...Array(SN)].map(() => [rnd() * Math.PI * 2, 1.2 + rnd() * 5, rnd() * 60]);
+streakGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+const streaks = new THREE.LineSegments(streakGeo, new THREE.LineBasicMaterial({ color: 0xcfd6dd, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); scene.add(streaks);
+
+// ---------------------------------------------------------------- hedef: tahta + kâğıt, 15 m ileride (z = 1500)
+const TZ = 700;                                                  // hedef 7 m ileride (sahne kısa sürsün)
+const target = new THREE.Group(); target.position.set(0, 0, TZ); scene.add(target);
+{
+  const woodMat = new THREE.MeshStandardMaterial({ map: wood, roughness: 0.85 });
+  const board = new THREE.Mesh(new THREE.BoxGeometry(64, 64, 3), woodMat); board.position.z = 1.6; board.castShadow = board.receiveShadow = true; target.add(board);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(52, 52), new THREE.MeshStandardMaterial({ map: paper, roughness: 0.95 })); face.rotation.y = Math.PI; face.position.z = 0.05; target.add(face);
+  for (const sx of [-24, 24]) { const post = new THREE.Mesh(new THREE.BoxGeometry(5, 110, 5), woodMat); post.position.set(sx, -77, 3.5); target.add(post); }
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 1800), new THREE.MeshStandardMaterial({ color: 0x1b1c1c, roughness: 1 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(0, -132, -800); floor.receiveShadow = true; target.add(floor);
+  const spot = new THREE.SpotLight(0xfff2dd, 9000, 400, 0.45, 0.6, 2); spot.position.set(-60, 90, -120); spot.target = board; spot.castShadow = true; target.add(spot);
+}
+// vuruş izi: kâğıtta yırtık delik (koyu daire + açık yırtık kenar)
+const holeTex = canvasTex(128, 128, (g, w) => {
+  g.fillStyle = 'rgba(0,0,0,0)'; g.fillRect(0, 0, w, w);
+  for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; g.fillStyle = 'rgba(245,238,224,.9)'; g.beginPath(); g.moveTo(64, 64); g.lineTo(64 + Math.cos(a) * (40 + rnd() * 16), 64 + Math.sin(a) * (40 + rnd() * 16)); g.lineTo(64 + Math.cos(a + .2) * 30, 64 + Math.sin(a + .2) * 30); g.fill(); }
+  g.fillStyle = '#050505'; g.beginPath(); g.arc(64, 64, 22, 0, Math.PI * 2); g.fill();   // 9 mm delik; etrafındaki açık renk yırtık kâğıt siyah halkada da seçilir
+});
+const hole = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: holeTex, transparent: true, depthWrite: false }));
+hole.rotation.y = Math.PI; hole.position.set(0, 0, TZ - 0.02); hole.visible = false; scene.add(hole);
+const chips = [...Array(40)].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.35 + rnd() * .5, 0.25 + rnd() * .4), new THREE.MeshStandardMaterial({ color: rnd() < .6 ? 0xefe9dc : 0x7a5434, side: THREE.DoubleSide, roughness: 1 }));
+  const a = rnd() * Math.PI * 2, f = 0.3 + rnd(); m.userData = { v: new THREE.Vector3(Math.cos(a) * f * 6, Math.sin(a) * f * 6 + 2, -(4 + rnd() * 10)), s: new THREE.Vector3(rnd(), rnd(), rnd()).multiplyScalar(12) }; m.visible = false; scene.add(m); return m; });
+
+// ---------------------------------------------------------------- zaman çizelgesi: her şey p'nin (0–1) fonksiyonu
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const seg = (p, a, b) => clamp((p - a) / (b - a));                     // p'nin [a,b] içindeki yeri, 0–1
+const ease = (t) => t * t * (3 - 2 * t);
+const lerp = (a, b, t) => a + (b - a) * t;
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+function bulletZ(p) {
+  if (p < 0.1) return -2.6;
+  if (p < 0.3) return lerp(-2.6, 9, ease(seg(p, 0.1, 0.3)) ** 1.4);   // namludan çıkış (yavaş başlayıp hızlanır)
+  if (p < 0.86) return lerp(9, TZ - 1.6, seg(p, 0.3, 0.86));          // uçuş
+  return lerp(TZ - 1.6, TZ + 0.6, ease(seg(p, 0.86, 0.9)));          // tahtaya girer
+}
+// ---------------------------------------------------------------- atış mekaniği (geri tepme)
+// Barut gazı kurşunu ileri iterken aynı kuvvet silahı geri iter (Newton'un 3. yasası). Tabancada bu enerjiyi sürgü alır:
+//  1) Sürgü ve namlu birlikte ~3 mm geri gider (kilitli). Kurşun bu sırada namludan çıkmış olur.
+//  2) Namlunun arkası aşağı düşer, namlu hafifçe eğilir ve sürgüden ayrılır (Browning'in eğik namlu kilidi).
+//  3) Sürgü tek başına geri gitmeye devam eder; çıkarıcı tırnak boş kovanı yatağından çeker, atıcı onu pencereden fırlatır.
+//  4) Yay sürgüyü ileri iter; sürgü yeni fişeği yatağa sürer, namlu yeniden kilitlenir.
+// Gerçekte bütün döngü ~0,1 saniye sürer; burada kurşunun ağır çekimine uyması için uzatılmış gösteriliyor.
+const RC = { fire: 0.162, back: 0.198, hold: 0.214, home: 0.25,     // sahne zamanında: geri, bekle, dön
+             travel: 3.8, lock: 0.35, tilt: -0.03, pivot: -1.0,      // sürgü yolu ve kilitli yol (cm), namlu eğimi (rad), eğilme noktası
+             eject: 0.19, flip: -0.05, grip: [0, -8, -19],          // kovan atma anı, namlu kalkışı (rad) ve dönme noktası (kabza)
+             ev: [9, 7, -2.5], g: 5 };                               // kovanın çıkış hızı (x sağ, y yukarı, z ileri) ve yerçekimi
+// Kovan çıkarıcı tırnakla sürgünün yüzüne takılı olarak sürgüyle birlikte geri gelir; atıcıya çarptığı anda, sürgünün o
+// anki konumundaki pencerenin ortasından fırlar. Bu yüzden çıkış noktası pencereye ve sürgünün o anki yoluna göre hesaplanır.
+const casingFrom = new THREE.Vector3(0, 0, 0);                        // fırlamaya başladığı nokta (namlu ekseninde)
+window.__RC = RC; window.__camera = camera;                             // denemek için
+function rotAbout(obj, angle, pivot, extraZ = 0) {                   // x ekseni etrafında, verilen nokta etrafında döndür
+  obj.rotation.x = angle;
+  const [py, pz] = [pivot[1], pivot[2]], c = Math.cos(angle), s = Math.sin(angle);
+  obj.position.set(0, py - (py * c - pz * s), pz - (py * s + pz * c) + extraZ);
+}
+function recoil(p) {
+  const out = ease(seg(p, RC.fire, RC.back)), ret = ease(seg(p, RC.hold, RC.home));
+  const sl = RC.travel * (p < RC.hold ? out : 1 - ret);              // sürgünün geri gittiği yol (cm)
+  gSlide.position.z = -sl;
+  const lockBack = Math.min(sl, RC.lock), tilt = RC.tilt * Math.min(1, Math.max(0, (sl - RC.lock) / 0.8));
+  rotAbout(gBarrel, tilt, [0, 0, RC.pivot], -lockBack);              // namlu: önce birlikte geri, sonra eğilir
+  // namlu kalkışı: silah kabzası etrafında hafifçe yukarı döner, sonra yavaşça yerine oturur
+  const kick = ease(seg(p, RC.fire, RC.back)) * (1 - ease(seg(p, RC.hold, 0.3)));
+  rotAbout(gun, RC.flip * kick, RC.grip);
+  // kovan: atıcıya çarptığı anda pencereden sağa-yukarı fırlar, havada takla atar, yerçekimiyle düşer
+  // Kovanın yolu üç parça, hiç kopmadan birbirine bağlanır (kovan hiçbir an yoktan var olmaz):
+  //  1) ateşten önce: fişek yatağında, namlu ekseninde, pencerenin tam altında (pencereden pirinç görünür)
+  //  2) ateşten sonra: çıkarıcı tırnak onu sürgünün yüzünde tutar → sürgüyle aynı yolu geri gider (yataktan çekilir)
+  //  3) atıcıya çarptığı an: o noktadan sağa-yukarı fırlar, takla atar, yerçekimiyle düşer
+  const chamberZ = (SLIDE.portZ0 + SLIDE.portZ1) / 2;
+  const slEject = RC.travel * ease(seg(RC.eject, RC.fire, RC.back));  // atıcıya çarptığı anda sürgünün geri gittiği yol
+  casingFrom.set(0, 0, chamberZ - slEject);
+  const t = (p - RC.eject) / 0.1;
+  casing.visible = gunReady && t < 1.6;
+  if (t <= 0) {
+    casing.position.set(0, 0, chamberZ - Math.min(sl, slEject)); casing.rotation.set(0, 0, 0);
+  } else {
+    casing.position.set(casingFrom.x + RC.ev[0] * t, casingFrom.y + RC.ev[1] * t - RC.g * t * t, casingFrom.z + RC.ev[2] * t);
+    casing.rotation.set(-t * 9, t * 4, t * 2);
+  }
+  // pencere dumanı: sürgü pencereyi fişek yatağının üstüne getirdiği andan itibaren yükselip dağılır
+  portSmoke.forEach((sp) => { const u = sp.userData, e = seg(p, RC.eject - 0.01 + u.t0, RC.eject + 0.09 + u.t0);
+    sp.position.set(casingFrom.x + 0.3 + u.d.x * e * 2.2, casingFrom.y + 1.3 + u.d.y * e * 2.5, casingFrom.z + u.d.z * e - 1.5 * e);
+    sp.scale.setScalar(0.6 + e * (1.8 + u.r * 2)); sp.material.opacity = e > 0 && e < 1 ? 0.32 * Math.sin(Math.PI * e) * (0.5 + u.r * 0.5) : 0; sp.material.rotation = u.r * 6 + e; });
+}
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+function update(p, now) {
+  const bz = bulletZ(p);
+  bullet.position.set(0, 0, bz);
+  bullet.rotation.z = -p * Math.PI * 2 * 14;                       // sağa dönüş (ağır çekim: gerçek hızda saniyede ~2.000 tur)
+  bullet.visible = p < 0.9;
+  recoil(p);
+  // takip ışıkları kurşunla gider; namlu planında kapalı (orada stüdyo ışığı yeter), çıkınca yavaşça açılır
+  const lt = seg(p, 0.2, 0.3) * (p < 0.9 ? 1 : 0);
+  bKey.position.set(3.5, 5, bz + 3); bKey.target.position.set(0, 0, bz + 0.7); bKey.intensity = 3 * lt;
+  bRim.position.set(-1.5, 2.2, bz - 4); bRim.target.position.set(0, 0, bz + 0.7); bRim.intensity = 9 * lt;
+  // kamera yolu
+  const A = V(lerp(9.5, 7, seg(p, 0, 0.3)), lerp(3.2, 1.8, seg(p, 0, 0.3)), lerp(4.5, 11, ease(seg(p, 0, 0.3))));
+  const Alook = V(0, 0.3, lerp(-2.5, bz * 0.6 + 1, ease(seg(p, 0.05, 0.3))));
+  // Atış anı (0,16–0,27): kamera geri ve yukarı çekilip silahı sağ ön üstten gösterir — sürgü geri kayar, namlu açıkta
+  // kalır, boş kovan sağdaki pencereden fırlar. Sonra (0,27'den itibaren) kurşunun yakın planına geçilir.
+  const w = ease(seg(p, 0.155, 0.2));
+  A.lerp(V(15, 8, 9), w); Alook.lerp(V(1.5, 0, -7), w);
+  Alook.lerp(V(0, 0, bz + 0.75), ease(seg(p, 0.245, 0.285)));        // döngü bitince bakış kurşuna döner (sonra yaklaşılır)
+  // Yakın plan (0,30–0,50): kamera kurşunun yanına gelir ve yavaşça arkasına doğru döner. Yiv izleri, dönüş ve ceketin
+  // yansımaları burada görünür. Sonra (0,50–0,60) kovalama konumuna geçer.
+  const orb = lerp(0.15, 1.05, ease(seg(p, 0.33, 0.52)));         // kurşun ekseni etrafında açı (rad): yandan → arka-yana
+  const Sd = 2.6;                                                  // yakın planda kameranın kurşuna uzaklığı (cm)
+  const Sp = V(Math.cos(orb * 0.35) * Sd * 0.9, 0.55, bz + 0.75 - Math.sin(orb) * Sd);
+  const Sl = V(0, 0, bz + 0.75);
+  const B = V(1.9, 1.1, bz - 5.2), Blook = V(0.2, 0.1, bz + 14);  // kovalama: arkadan ve hafif yandan
+  const t1 = ease(seg(p, 0.27, 0.34)), t3 = ease(seg(p, 0.5, 0.62));
+  camPos.lerpVectors(A, Sp, t1).lerp(B, t3); camLook.lerpVectors(Alook, Sl, t1).lerp(Blook, t3);
+  const t2 = ease(seg(p, 0.84, 0.97));                              // son: yandan, hedefe yakın
+  if (t2 > 0) { camPos.lerp(V(14, 5, TZ - 30), t2); camLook.lerp(V(0, 0.5, TZ), t2); }
+  const shake = p > 0.88 && p < 0.95 ? (1 - seg(p, 0.88, 0.95)) * 0.25 : 0;
+  camera.position.copy(camPos).add(V(Math.sin(now * .05) * shake, Math.cos(now * .07) * shake, 0)); camera.lookAt(camLook);
+  if (window.__cam) { camera.position.fromArray(window.__cam[0]); camera.lookAt(...window.__cam[1]); }   // deneme: kamerayı elle koy
+  // ağız ateşi ve ışığı (p 0,155 civarında doruk)
+  const f = Math.max(0, 1 - Math.abs(p - 0.158) / 0.022);
+  flashLight.intensity = 260 * f;
+  flashes.forEach((s) => { const u = s.userData; s.position.set(u.j * f, u.j * f * .5, u.z * (0.6 + f * .6)); s.scale.setScalar(u.k * (0.4 + f * 1.4)); s.material.opacity = f; });
+  // duman: ateşten sonra yayılır ve söner
+  const st = seg(p, 0.15, 0.5);
+  smoke.forEach((s) => { const u = s.userData; const e = 1 - (1 - st) ** 2; s.position.copy(u.d).multiplyScalar(0.5 + e * 3.5); s.position.y += e * 1.5; s.scale.setScalar(0.8 + e * (3 + u.r * 3)); s.material.opacity = st > 0 ? (0.55 * (1 - st)) * (0.4 + u.r * .6) : 0; s.material.rotation = u.r * 6 + e; });
+  // hız çizgileri: yalnız kovalama sırasında
+  const so = seg(p, 0.42, 0.5) * (1 - seg(p, 0.8, 0.86));
+  streaks.material.opacity = 0.35 * so;
+  for (let i = 0; i < SN; i++) { const [a, r, o] = sSeed[i]; const z = bz + 30 - ((o + p * 4000) % 60); const L = 2.5;
+    sPos.set([Math.cos(a) * r, Math.sin(a) * r, z, Math.cos(a) * r, Math.sin(a) * r, z - L], i * 6); }
+  streakGeo.attributes.position.needsUpdate = true;
+  // vuruş: delik + kâğıt ve tahta parçaları ileri-geri değil, atıcıya doğru saçılır
+  const hit = seg(p, 0.885, 1);
+  hole.visible = p >= 0.885;
+  chips.forEach((m) => { m.visible = hit > 0 && hit < 1; const u = m.userData, t = hit * 2.2;
+    m.position.set(u.v.x * t, u.v.y * t - 4.9 * t * t, TZ - 0.3 + u.v.z * t); m.rotation.set(u.s.x * t, u.s.y * t, u.s.z * t); });
+  target.position.z = TZ + (p > 0.885 && p < 0.92 ? Math.sin((p - 0.885) * 600) * 0.4 * (1 - seg(p, 0.885, 0.92)) : 0);
+  
+}
+
+// ---------------------------------------------------------------- zaman → q → p (yumuşatılmış)
+// Oynatma ilerlemesi q (0–1) ile sahne zamanı p (0–1) aynı şey değil. Uçuşu kısaltmak için q'yu parça parça p'ye eşliyoruz:
+//   q 0,00–0,50 → p 0,00–0,52  namlu, ateş, çıkış, kurşunun yakın planı (ağır)
+//   q 0,50–0,64 → p 0,52–0,86  uçuş (hızlı: kısa sürer)
+//   q 0,64–0,80 → p 0,86–1,00  vuruş ve saçılma (yine ağır)
+//   q 0,80–1,00 → sahne durur, başlık ekranı açılır
+const WARP = [[0, 0], [0.5, 0.52], [0.64, 0.86], [0.8, 1], [1, 1]];
+function warp(q) {
+  for (let i = 1; i < WARP.length; i++) if (q <= WARP[i][0]) { const [q0, p0] = WARP[i - 1], [q1, p1] = WARP[i]; return p0 + (p1 - p0) * (q - q0) / (q1 - q0); }
+  return 1;
+}
+// Başlık ekranı: önce siyah perde (q 0,80–0,85), sonra harfler tek tek, çizgi, alt yazılar, düğme. Hepsi q'ya bağlı:
+// q geri giderse aynı yoldan geri kapanır.
+// ---------------------------------------------------------------- kitabe (Göktürk yazısı) arka planı
+// Bilge Kağan yazıtı, 36–38. satırlar; Unicode Göktürk harfleriyle, bitig.kz okumasından (Wikipedia "Old Turkic script",
+// "Sample text" bölümünde harf harf aynı). "----" taşın okunamayan, kırık yerleri; onları attık
+// (iki kırık yerin arasında kalan tek bir harfi de attık.) Kelimeler arasındaki iki nokta, yazıttaki gibi "⁚" (U+205A) ile yazılır. Metin ekranı doldurana kadar tekrarlanır (süs katmanı; okuma metni değil).
+const KITABE = `𐰖𐰕𐰸𐰞𐱃 𐰋𐰃𐰼𐰘𐰀 𐱃𐰉𐰍𐰲𐰑𐰀 𐱃𐰃 𐰚𐰇𐰾𐰃 𐰖𐰸 𐰉𐰆𐰡𐰃 𐰉𐰆 𐰘𐰼𐰓𐰀 𐰢𐰭𐰀 𐰴𐰆𐰺 𐰉𐰆𐰡𐰃
+𐰢𐰤 𐰇𐰕𐰢 𐰴𐰍𐰣 𐰆𐰞𐰺𐱃𐰸𐰢 𐰇𐰲𐰤 𐱅𐰇𐰼𐰰 𐰉𐰆𐰑𐰣𐰍 𐰴𐰞𐰢𐰑𐰢 𐰃𐰠𐰏 𐱅𐰇𐰼𐰇𐰏 𐰘𐰏𐰓𐰃 𐰴𐰕𐰍𐰦𐰢 𐰃𐰑 𐱅𐰃𐰼𐰠𐰯 𐰘
+𐰦𐰀 𐰾𐰇𐰤𐱁𐰓𐰢 𐰾𐰇𐰾𐰃𐰤 𐰽𐰨𐰑𐰢 𐰃𐰲𐰚𐰏𐰢𐰀 𐰱𐰚𐰓𐰃 𐰉𐰆𐰑𐰣 𐰉𐰆𐰡𐰃 𐰇𐰠𐰏𐰢𐰀 𐰇𐰠𐱅𐰃 𐰾𐰠𐰭𐰀
+𐰸𐰆𐰑𐰃 𐰖𐰆𐰺𐰯𐰣 𐰴𐰺𐰍𐰣 𐰶𐰃𐰽𐰞𐱃𐰀 𐰋𐰃𐰤 𐰉𐰺𐰴𐰃𐰤 𐰦𐰀 𐰉𐰆𐰕𐰑𐰢 𐰘𐱁𐰴𐰀 𐰍𐰑𐰃
+𐰆𐰖𐰍𐰺 𐰠𐱅𐰋𐰼 𐰘𐰇𐰕𐰲𐰀 𐰼𐰏 𐰃𐰠𐰏𐰼𐰇 𐱅𐰕𐰯 𐰉𐰺𐰑𐰃 𐱅𐰃 𐱅𐰇𐰼𐰰 𐰉𐰆𐰑𐰣 𐰀𐰲 𐰼𐱅𐰃 𐰆𐰞
+𐰘𐰃𐰞𐰴𐰃𐰍 𐰞𐰯 𐰃𐰏𐱅𐰢 𐰆𐱃𐰕 𐰺𐱃𐰸𐰃 𐱅𐰇𐰼𐱅 𐰖𐱁𐰢𐰀 𐰆𐰍𐰕 𐱅𐰕𐰯 𐱃𐰉𐰍𐰲𐰴𐰀 𐰚𐰃𐰼𐱅𐰃
+𐰇𐰚𐰤𐰯 𐰾𐰇𐰠𐰓𐰢 𐰽𐰆𐰴𐰣 𐰆𐰍𐰞𐰃𐰤 𐰖𐰆𐱃𐰕𐰃𐰤 𐰦𐰀 𐰞𐱃𐰢 𐰚𐰃 𐰠𐱅𐰋𐰼𐰠𐰏 𐰉𐰆𐰑𐰣`.split(/\s+/);
+document.getElementById('kitabe').innerHTML =
+  Array.from({ length: 5 }, () => KITABE).flat().map((w) => `<span>${w}⁚</span>`).join('');
+const tName = document.getElementById('tName');
+tName.innerHTML = [...'ERGUNEKON'].map((c) => `<span>${c}</span>`).join('');
+const letters = [...tName.children];
+function updateTitle(q) {
+  const el = document.getElementById('title'), a = seg(q, 0.8, 0.85);
+  el.style.opacity = a; el.style.visibility = a > 0 ? 'visible' : 'hidden';
+  letters.forEach((sp, i) => { const t = ease(seg(q, 0.85 + i * 0.008, 0.9 + i * 0.008));
+    sp.style.opacity = t; sp.style.transform = `translateY(${(1 - t) * 0.35}em) scale(${0.9 + 0.1 * t})`; sp.style.filter = `blur(${(1 - t) * 10}px)`; });
+  document.getElementById('tBar').style.width = `min(70vw, ${560 * ease(seg(q, 0.92, 0.97))}px)`;
+  document.getElementById('tSub').style.opacity = seg(q, 0.94, 0.97);
+  document.getElementById('tSub2').style.opacity = seg(q, 0.95, 0.98);
+  document.getElementById('tGo').style.opacity = seg(q, 0.97, 1);
+  document.getElementById('logo').style.opacity = seg(q, 0.86, 0.92);
+  document.getElementById('stone').style.opacity = seg(q, 0.82, 0.88);            // önce taş belirir
+  document.getElementById('kitabe').style.opacity = ease(seg(q, 0.85, 0.95));     // sonra yazıt, yavaşça
+}
+let target_p = 0, p = 0, q = 0, forced = null;
+window.__setP = (v) => { forced = v; };                             // denemek için: belirli bir kareyi göster
+// Sahne artık kaydırmayla değil, zamanla ilerler: q, SURE milisaniyede 0'dan 1'e çıkar.
+// (q → p eşlemesi yukarıdaki WARP ile aynı: ağır yerler yine ağır, uçuş yine hızlı.)
+// Açılış (bayrak → Atatürk) bitince window.__oynat çağrılır.
+const SURE = 8000;
+let oynuyor = null;
+window.__oynat = () => {
+  const t0 = performance.now(); cancelAnimationFrame(oynuyor);
+  const adim = (n) => { const t = Math.min(1, (n - t0) / SURE); target_p = t; if (t < 1) oynuyor = requestAnimationFrame(adim); };
+  oynuyor = requestAnimationFrame(adim);
+};
+if (window.__acilisBitti) window.__oynat();                          // açılış bu kod yüklenmeden bittiyse hemen başla
+// ---------------------------------------------------------------- görüntü sonrası efektler
+// Sahne önce bir ara görüntüye çizilir, sonra sırayla:
+//   Bokeh (alan derinliği): odak uzaklığındakiler keskin, önü ve arkası bulanık. Gerçek objektif böyle görür; makro
+//     çekimlerde (namlu ucu, kurşun) özellikle belirgindir. Odak her karede konunun uzaklığına ayarlanır.
+//   Bloom (parlama): çok parlak yerler (ağız ateşi, metaldeki ışık yansıması) çevresine taşar. Göz ve kamera da böyle.
+//   Output: ton eşleme (ACES) ve renk uzayı dönüşümü en sonda bir kez.
+// Composer'ın ara görüntüsü (render target) varsayılan olarak "şablon tamponu" (stencil) taşımaz. Fişek atma penceresi
+// deliği şablonla yapıldığı için, şablonu açık bir hedef veriyoruz.
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio(),
+  { type: THREE.HalfFloatType, depthBuffer: true, stencilBuffer: true }));
+composer.addPass(new RenderPass(scene, camera));
+const bokeh = new BokehPass(scene, camera, { focus: 12, aperture: 0.0025, maxblur: 0.008 });
+composer.addPass(bokeh);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.28, 0.45, 0.95);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+const focusOn = new THREE.Vector3();
+
+function resize() { renderer.setSize(innerWidth, innerHeight, false); composer?.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 32 / Math.max(0.55, camera.aspect) : 32; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+renderer.setAnimationLoop((now) => {
+  q = forced ?? lerp(q, target_p, 0.12);                             // q'yu yumuşat: sinematik akış
+  p = warp(q);
+  updateTitle(q); document.getElementById('prog').style.width = (q * 100) + '%';
+  if (q > 0.86) return;                                             // başlık ekranı tamamen kapladı: 3B çizmeye gerek yok
+  update(p, now);
+  // Odak: önce namlu ağzı, kurşun çıkınca kurşun, sonda hedefin ortası
+  // Atış döngüsü sırasında (0,17–0,26) odak silahın fişek atma penceresinde: sürgü, namlu ve kovan net görünsün
+  focusOn.set(0, 0, p < 0.12 ? 0 : p < 0.86 ? bulletZ(p) + 0.8 : TZ);
+  const fg = Math.min(ease(seg(p, 0.16, 0.19)), 1 - ease(seg(p, 0.25, 0.28)));
+  if (fg > 0) focusOn.lerp(V(0.5, 0.8, -12), fg);
+  bokeh.uniforms.focus.value = camera.position.distanceTo(focusOn);
+  composer.render();
+});
+</script>
+</body>
+</html>

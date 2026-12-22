@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Ergunekon logosu (açık fon için)">
+  <title>Ergunekon logosu (açık fon için)</title>
+  <!-- Ergunekon logosu: dağdan çıkan bozkurt (taslak P2). Kurt başı yandan; boyun bir sıradağa dönüşür; göz kırmızı.
+       Kaynak: service/static/ornek-logo.html (P2). Elle yazılmış vektör, dış kaynak yok. -->
+  <defs><mask id="m"><rect width="100" height="100" fill="#fff"/><path d="M41 14 L49 25 L43 28 Z" fill="#000"/><path d="M0 100 L0 86 L14 72 L24 82 L36 66 L50 80 L62 70 L76 84 L86 78 L100 90 L100 100 Z" fill="#000"/></mask></defs>
+  <path d="M10 100 L14 86 L5 80 L15 73 L7 63 L19 59 L15 49 L26 41 L30 32 L40 7 L52 24 L59 24 L69 32 L88 39 L95 41 L98 47 L95 52 L90 56 L86 60 L71 64 L61 66 L65 76 L55 74 L60 86 L50 84 L54 96 L46 94 L47 100 Z" fill="#1f2328" mask="url(#m)"/>
+  <path d="M0 100 L14 78 L24 88 L36 72 L50 86 L62 76 L76 90 L86 84 L100 96 L100 100 Z" fill="#1f2328"/>
+  <path d="M61 34 L72 36 L63 39 Z" fill="#b2382a"/>
+</svg>

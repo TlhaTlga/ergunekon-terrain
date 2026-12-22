@@ -1,0 +1,5 @@
+JeepWithGun.dae ve JeepWithGun/ altındaki dokular
+  Model: "Jeep-like Vehicle with Mounted Gun" — yazar: crookedmouth
+  Kaynak: OpenGameArt (https://opengameart.org)
+  Lisans: CC0 1.0 (kamu malı) — kaynak gösterme zorunlu değil, yine de yazıyoruz.
+  Kullanıldığı yer: service/static/viewer.html (kol animasyonundaki araçlar)

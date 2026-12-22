@@ -1,0 +1,33 @@
+{
+  "_aciklama": "Geçilebilirlik modeli parametreleri. Bu değerler MÜHENDİSLİK VARSAYIMIdır, ölçülmüş değerler değildir. Rehberde (docs/02) her birinin nedeni yazıyor; gerçek bir sistemde arazi testleri ve literatürle kalibre edilir.",
+  "classes": {
+    "_aciklama": "Hız (km/sa) eşikleri. Backend'deki MobilityClass enum'uyla aynı 5 sınıf.",
+    "EASY": 15.0,
+    "MODERATE": 8.0,
+    "DIFFICULT": 3.0,
+    "RESTRICTED": 0.01
+  },
+  "profiles": {
+    "yaya": {
+      "title": "Yaya",
+      "max_slope_deg": 50,
+      "class_scale": 0.25,
+      "landcover_factor": {"10": 0.6, "20": 0.65, "30": 0.95, "40": 0.85, "50": 0.9, "60": 0.9, "70": 0.4, "80": 0.0, "90": 0.3, "95": 0.2, "100": 0.8},
+      "road_factor": {"1": 1.0, "2": 1.0, "3": 1.0, "4": 1.0, "5": 1.0, "6": 1.0, "7": 1.0},
+      "stream_factor": 0.5
+    },
+    "arac": {
+      "title": "Arazi aracı",
+      "max_slope_deg": 24.2,
+      "_max_slope_kaynak": "24,2° = %45. FM 5-33 Terrain Analysis (1990): %45'ten dik eğim engel sayılır; M113 örneğinde arazide en fazla tırmanma %45. Paletli araç değeri; tekerlekli için üst sınır sayılmalı.",
+      "class_scale": 1.0,
+      "landcover_speed_kmh": {"10": 4, "20": 12, "30": 30, "40": 25, "50": 10, "60": 25, "70": 5, "80": 0, "90": 3, "95": 0, "100": 15},
+      "road_speed_kmh": {"1": 90, "2": 80, "3": 50, "4": 40, "5": 30, "6": 20, "7": 0},
+      "_road_speed_kaynak": "Sınıflar: 1 otoyol (motorway), 2 devlet yolu (trunk), 3 ana cadde (primary), 4 bağlantı, 5 yerel, 6 toprak, 7 patika. 1 = 90 km/sa ölçüme dayanır: GPS'te motorway gerçek hızı Ankara doğusu 92 km/sa (Uludağ ~120, yalnız 92 parça); düşük olan yuvarlandı. 2 = 80 değişmedi: trunk oranı Ankara 1,00, Uludağ 1,20. 3 = 50 km/sa ölçüme dayanır: GPS'te primary'de gerçek/model oranı Uludağ 0,69 (×80 = 55), Ankara doğusu 0,63 (×80 = 50), docs/04 §9. 4 = 40 km/sa da ölçüme dayanır (eskiden 60): GPS'te secondary/tertiary gerçek hızı Ankara doğusu ~35 km/sa, Uludağ secondary ~37 km/sa; kalibrasyon önerisi de 40. Öteki değerler (5, 6) varsayım.",
+      "road_max_slope_deg": 45,
+      "road_nogo_slope_deg": 31.0,
+      "_road_nogo_kaynak": "31° = %60. FM 5-33 (1990), M113 örneği: yolda en fazla tırmanma %60. Yol eğimi yolun kendi çizgisi boyunca ölçülür (roadgrade.py). Bunun üstündeki yol araç için geçilmez.",
+      "stream_factor": 0.3
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "aciklama": "Rota süresinin ölçülmüş belirsizliği: gerçek/model oranının %10–%90 dilimleri, bölgelerin GPS izleri havuzlanarak (terrain/analysis/uncertainty.py, docs/05 §5.5).",
+  "uretildi": "2026-12-10",
+  "dilim": [
+    0.1,
+    0.9
+  ],
+  "modes": {
+    "arac": {
+      "hakem": "hareket süresi (duruşlar çıkarılmış)",
+      "bolgeler": {
+        "uludag": 12,
+        "ankara_dogu": 14
+      },
+      "band": {
+        "low": 0.606,
+        "median": 1.0,
+        "high": 1.651,
+        "tracks": 26
+      }
+    },
+    "yaya": {
+      "hakem": "toplam süre",
+      "bolgeler": {
+        "uludag": 13
+      },
+      "band": {
+        "low": 0.79,
+        "median": 0.986,
+        "high": 1.168,
+        "tracks": 13
+      }
+    }
+  }
+}

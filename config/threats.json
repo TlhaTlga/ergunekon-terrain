@@ -1,0 +1,33 @@
+{
+  "_aciklama": "TEHDİT KATMANLARI. Araç fiziği config/mobility.json'da, görev davranışı config/missions.json'da; bu dosya arazinin TEHDİDE ne kadar elverişli olduğunu ölçen kuralların eşiklerini tutar. Her değerin yanında kaynağı yazılı; kaynağı olmayan her değer açıkça 'varsayım' diye işaretlenir. Sonuç bir OLASILIK değil, gerekçeli bir ELVERİŞLİLİK düzeyidir: açık veriyle düşmanın nerede olduğu bilinemez. Okuyan kod: terrain/analysis/ambush.py (Python), service/static/engine.js ve viewer.html (tarayıcı, /api/threats üzerinden).",
+  "pusu": {
+    "yakin_m": {
+      "deger": 35,
+      "kaynak": "Yakın pusu: pusucu el bombası menzili içindedir (React to Ambush tatbikatı, ABD Kara Kuvvetleri). Ortalama asker M67 el bombasını 35 m atar (FM 3-23.30, 2000)"
+    },
+    "uzak_m": {
+      "deger": 300,
+      "kaynak": "Zırhlıya karşı tipik pusu silahı RPG-7; hareket eden hedefe etkili menzil 300 m (PBS Frontline; defense-update). Kaynaklar 150–330 m arası farklı değerler veriyor"
+    },
+    "hedef_yukseklik_m": {
+      "deger": 2.5,
+      "kaynak": "varsayım: zırhlı muharebe aracının gövde/kule üstü zeminden yaklaşık 2–2,5 m"
+    },
+    "nisanci_yukseklik_m": {
+      "deger": 1.0,
+      "kaynak": "varsayım: diz çökmüş nişancının göz ve silah yüksekliği"
+    },
+    "ornek_araligi_m": {
+      "deger": 50,
+      "kaynak": "darboğaz analiziyle aynı aralık (docs/06, bölüm 6.9); uzun rotada en fazla 60 nokta"
+    },
+    "ortu_bitki": {
+      "deger": [10, 20],
+      "kaynak": "ESA WorldCover sınıfları 10 (ağaç) ve 20 (çalı). Varsayım: gizlenme sağlar. Ekin (40) mevsime bağlı olduğu için alınmadı"
+    },
+    "ortu_yapi": {
+      "deger": [50],
+      "kaynak": "varsayım: yapılar örtü ve gizlenme sağlar. Şehir modunda bina katmanı kullanılır; arazi modunda (bina katmanı yok) ESA WorldCover 50 (yapılaşmış alan)"
+    }
+  }
+}

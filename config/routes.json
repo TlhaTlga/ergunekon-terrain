@@ -1,0 +1,24 @@
+{
+  "_aciklama": "Rota senaryolari. Her rota, her varyantla ayri ayri hesaplanir. visibility_penalty: gozlemcinin gorebildigi hucreye giren adimin suresi (1 + ceza) ile carpilir; 0 = gizlilik umursanmaz.",
+  "region": "uludag",
+  "snap_radius_m": 900,
+  "routes": [
+    {
+      "key": "ova",
+      "title": "Ova geçişi (kuzey → doğu etekleri)",
+      "start": { "lat": 40.2318, "lon": 29.2455 },
+      "end":   { "lat": 40.1509, "lon": 29.3627 }
+    },
+    {
+      "key": "zirve",
+      "title": "Kentten güneydoğu platosuna",
+      "start": { "lat": 40.185, "lon": 29.06 },
+      "end":   { "lat": 40.07,  "lon": 29.30 }
+    }
+  ],
+  "variants": [
+    { "key": "yaya",       "profile": "yaya", "title": "Yaya · en hızlı",           "visibility_penalty": 0, "color": "#1f6fd1" },
+    { "key": "yaya_gizli", "profile": "yaya", "title": "Yaya · gözlemciden saklı",  "visibility_penalty": 4, "color": "#b5179e" },
+    { "key": "arac",       "profile": "arac", "title": "Arazi aracı · en hızlı",    "visibility_penalty": 0, "color": "#f77f00" }
+  ]
+}

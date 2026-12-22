@@ -1,0 +1,11 @@
+# ergunekon-terrain bağımlılıkları
+# Kurulum (.venv aktifken):  pip install -r requirements.txt
+numpy>=1.26        # sayısal diziler: bütün arazi hesapları bunun üstünde
+rasterio>=1.3      # coğrafi raster dosyalarını (GeoTIFF) okuma/yazma, koordinat dönüşümü
+matplotlib>=3.8    # sonuçların PNG önizlemeleri
+pytest>=8          # testler
+pillow>=10         # görüntüleyici dosyalarını (PNG/JPG) yazmak (matplotlib ile zaten gelir)
+fastapi>=0.110     # web servisi: tarayıcıyla konuşan adresler (service/app.py)
+uvicorn>=0.29      # fastapi uygulamasını çalıştıran sunucu
+httpx>=0.27        # yalnızca testler için: fastapi'nin test istemcisi
+overturemaps>=2.1   # binalar: Overture Maps (OSM + yapay zekâ ile çıkarılmış bina tabanları), kutuya göre indirme

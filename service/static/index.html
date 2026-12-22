@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ergunekon · alan seç</title>
+<link rel="icon" href="logo/favicon.svg" type="image/svg+xml">   <!-- sekme simgesi: dağdan çıkan bozkurt -->
+<!-- Harita kütüphanesi Leaflet (açık kaynak). İnternetten yüklenir; altlık harita karoları da öyle. -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e7e3d8;--panel:#f7f5ef;--ink:#1f2328;--mute:#5d6168;--line:#d3cec1;--red:#b2382a;--ok:#2f8f4e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.app{position:fixed;inset:0;display:grid;grid-template-columns:350px minmax(0,1fr)}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:22px}
+h1{margin:0;font-size:22px;line-height:1.15;font-weight:600}
+/* Marka satırı: logo (açık fon için koyu sürüm) + ERGUNEKON yazısı. Logo dosyaları logo/ klasöründe. */
+.brand{display:flex;align-items:center;gap:9px;margin:0 0 14px;color:var(--ink);text-decoration:none;font-size:13px;font-weight:600;letter-spacing:.24em}
+.brand img{width:34px;height:34px;flex:none}
+
+.lead{margin:8px 0 18px;font-size:14px;color:var(--mute)}
+h2{margin:20px 0 8px;font-size:13px;font-weight:600;color:var(--mute)}
+button{font:inherit;cursor:pointer}
+.btn{width:100%;min-height:42px;border:1px solid var(--ink);background:#fff;color:var(--ink);border-radius:6px;font-weight:600}
+.btn.primary{background:var(--ink);color:var(--panel)}
+.btn[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.box{font-size:13px;border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:#fff}
+.box b{font-weight:600}
+.err{color:var(--red);font-size:13px;margin-top:8px}
+.err:empty{display:none}
+#steps{list-style:none;padding:0;margin:0;font-size:13px;display:grid;gap:4px}
+#steps li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:6px;color:var(--mute)}
+#steps li.done{color:var(--ink)} #steps li.done span:first-child{color:var(--ok)}
+#steps li.now{color:var(--ink);font-weight:600} #steps li.now span:first-child{color:var(--red)}
+#steps small{display:block;font-weight:400;color:var(--mute)}
+#areas{display:grid;gap:6px}
+#areas a{display:block;text-decoration:none;color:var(--ink);font-size:13px;border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:#fff}
+#areas a span{color:var(--mute)}
+#map{height:100%}
+#map.drawing{cursor:crosshair}
+.hint{font-size:12px;color:var(--mute);margin-top:6px}
+.kb{margin-top:12px} .kb label{display:block;font-size:13px;font-weight:600;margin-bottom:-2px}
+.kb select{min-height:42px;border:1px solid var(--ink);border-radius:6px;background:#fff;font:inherit;padding:0 8px}
+.btn:focus-visible,.kb select:focus-visible,#map:focus-visible{outline:2px solid #b2382a;outline-offset:2px}
+@media (max-width:760px){.app{grid-template-columns:1fr;grid-template-rows:55vh auto}aside{order:2}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <div class="brand"><img src="logo/logo-koyu.svg" alt="">ERGUNEKON</div>
+  <h1>Ergunekon · alan seç</h1>
+  <p class="lead">Haritada bir dikdörtgen çiz. Servis o alanın yükseklik, arazi örtüsü ve yol verisini indirip hazırlar; sonra 3D görünümde rota ve görüş hesabını tıklayarak yaparsın.</p>
+
+  <h2>1 · Alanı seç</h2>
+  <button class="btn" id="draw" aria-pressed="false">Alan çiz</button>
+  <div class="hint">Düğmeye bas, sonra haritada basılı tutup sürükle. Bir kenar 1–40 km olmalı. 5 km ve altı alanlar şehir modunda (10 m, binalarla) hazırlanır.</div>
+  <div class="kb">
+    <label for="kbSize">Ya da haritanın ortasından bir kare seç</label>
+    <div class="row"><select id="kbSize">
+      <option value="3">3 km (şehir modu)</option><option value="4.9">4,9 km (şehir modu; sınır 5 km)</option>
+      <option value="10" selected>10 km</option><option value="20">20 km</option></select>
+      <button class="btn" id="kbCenter">Ortadaki kareyi seç</button></div>
+    <div class="hint">Fare gerekmez: haritaya Tab ile gel, ok tuşlarıyla kaydır, + / − tuşları ya da haritadaki yakınlaştırma düğmeleriyle yakınlaş; sonra bu düğmeye bas. Kare, yakınlaştırmadan bağımsız olarak seçtiğin boyda olur.</div>
+  </div>
+  <div class="box" id="sel" style="margin-top:8px" aria-live="polite">Henüz alan seçilmedi.</div>
+  <div class="row"><button class="btn" id="exUludag">Örnek: Uludağ</button><button class="btn" id="exBelgrad">Örnek: Belgrad Ormanı</button></div>
+
+  <h2>2 · Hazırla</h2>
+  <button class="btn primary" id="go" disabled>Analiz et</button>
+  <div class="err" id="err" role="alert"></div>
+  <ul id="steps" style="margin-top:10px"></ul>
+
+  <h2>Hazırlanmış alanlar</h2>
+  <div id="areas" aria-live="polite"><div class="hint">Liste yükleniyor…</div></div>
+</aside>
+<div id="map" aria-label="Alan seçme haritası"></div>
+</div>
+
+<script>
+// ---------------------------------------------------------------- yardımcılar
+const $ = (id) => document.getElementById(id);
+const fmt = (n, d = 1) => n.toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// Kutunun kenar uzunlukları (km). Sunucudaki terrain/area.py → side_km ile aynı formül.
+function sideKm(b) {
+  const lat = (b.south + b.north) / 2 * Math.PI / 180;
+  return [(b.east - b.west) * 111.32 * Math.cos(lat), (b.north - b.south) * 110.57];
+}
+
+// ---------------------------------------------------------------- harita
+const map = L.map('map').setView([39.2, 35.2], 6);                       // Türkiye
+const topo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+  maxZoom: 17, attribution: '© OpenStreetMap katkıcıları, SRTM · stil © OpenTopoMap (CC-BY-SA)' });
+const street = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '© OpenStreetMap katkıcıları' });
+topo.addTo(map);
+L.control.layers({ 'Topografik': topo, 'Sokak': street }).addTo(map);
+
+let bbox = null, rect = null;
+
+function setBox(b) {                                                       // seçili kutuyu göster ve kontrol et
+  bbox = b;
+  const bounds = [[b.south, b.west], [b.north, b.east]];
+  if (rect) rect.setBounds(bounds); else rect = L.rectangle(bounds, { color: '#b2382a', weight: 2, fillOpacity: 0.08 }).addTo(map);
+  const [w, h] = sideKm(b);
+  const ok = Math.max(w, h) <= 40 && Math.min(w, h) >= 1;
+  const city = Math.max(w, h) <= 5;                                        // terrain/area.py: CITY_MAX_KM
+  const cell = city ? 10 : 30;
+  $('sel').innerHTML = `<b>${fmt(w)} × ${fmt(h)} km</b> · ${city ? '<b>şehir modu</b>: 10 m, binalar geçilmez, araç yalnız yolda'
+    : 'arazi modu: 30 m'} · yaklaşık ${fmt(w * h * 1e6 / cell / cell / 1e6, 2)} milyon hücre<br>
+    <span style="color:var(--mute)">${b.south.toFixed(4)}, ${b.west.toFixed(4)} → ${b.north.toFixed(4)}, ${b.east.toFixed(4)}</span>`;
+  $('err').textContent = ok ? '' : (Math.max(w, h) > 40 ? 'Alan çok büyük: bir kenar en fazla 40 km.' : 'Alan çok küçük: bir kenar en az 1 km.');
+  $('go').disabled = !ok;
+}
+
+// Dikdörtgen çizme: düğmeye basınca haritanın sürüklenmesi kapanır; fareyle basılı tutup çekince kutu oluşur.
+let drawing = false, p0 = null;
+$('draw').addEventListener('click', () => {
+  drawing = !drawing;
+  $('draw').setAttribute('aria-pressed', drawing);
+  $('draw').textContent = drawing ? 'Çizim açık: haritada sürükle' : 'Alan çiz';
+  map.getContainer().classList.toggle('drawing', drawing);
+  if (drawing) map.dragging.disable(); else map.dragging.enable();
+});
+map.on('mousedown', (e) => { if (drawing) p0 = e.latlng; });
+map.on('mousemove', (e) => {
+  if (!drawing || !p0) return;
+  const p = e.latlng;
+  setBox({ west: Math.min(p0.lng, p.lng), east: Math.max(p0.lng, p.lng), south: Math.min(p0.lat, p.lat), north: Math.max(p0.lat, p.lat) });
+});
+map.on('mouseup', () => {
+  if (!drawing || !p0) return;
+  p0 = null;
+  $('draw').click();                                                       // çizimi kapat, sürüklemeyi geri aç
+});
+
+// Klavyeyle alan seçme (kullanıcı geri bildirimi, 10 Aralık): sürükleyerek çizim fare ister. Leaflet haritası zaten
+// klavyeyle gezilebiliyor (ok tuşları kaydırır, + / − yakınlaştırır). Bu düğme haritanın o anki ORTASINA, seçilen
+// boyda bir kare koyar. Kenar km'den dereceye çevrilir: 1° enlem ≈ 110,57 km; 1° boylam ≈ 111,32 km × cos(enlem)
+// (kuzeye çıktıkça boylam çizgileri birbirine yaklaşır). sideKm ile aynı formül, ters yönde.
+$('kbCenter').addEventListener('click', () => {
+  const km = +$('kbSize').value, c = map.getCenter();
+  const dLat = km / 2 / 110.57, dLng = km / 2 / (111.32 * Math.cos(c.lat * Math.PI / 180));
+  setBox({ west: c.lng - dLng, east: c.lng + dLng, south: c.lat - dLat, north: c.lat + dLat });
+  map.fitBounds(rect.getBounds(), { padding: [40, 40] });
+});
+
+const EXAMPLES = {
+  exUludag: { west: 29.02, south: 40.03, east: 29.38, north: 40.24, title: 'Uludağ ve çevresi' },
+  exBelgrad: { west: 28.88, south: 41.14, east: 29.02, north: 41.24, title: 'Belgrad Ormanı' },
+};
+for (const id of Object.keys(EXAMPLES)) {
+  $(id).addEventListener('click', () => {
+    const b = EXAMPLES[id];
+    setBox(b); bbox.title = b.title;
+    map.fitBounds([[b.south, b.west], [b.north, b.east]], { padding: [40, 40] });
+  });
+}
+
+// ---------------------------------------------------------------- servisle konuşma
+function showSteps(st) {                                                   // adımların listesi: ✓ bitti, → şu an, · sırada
+  $('steps').innerHTML = (st.steps || []).map((name, i) => {
+    const cls = i < st.step ? 'done' : i === st.step ? 'now' : '';
+    const mark = i < st.step ? '✓' : i === st.step ? '→' : '·';
+    const msg = i === st.step && st.message ? `<small>${st.message}</small>` : '';
+    return `<li class="${cls}"><span>${mark}</span><span>${name}${msg}</span></li>`;
+  }).join('');
+}
+
+// Hata mesajları kullanıcının anlayacağı dilde olsun. fetch, sunucuya HİÇ ulaşamazsa TypeError atar ("Failed to fetch").
+const netErr = (e) => (e instanceof TypeError ? 'servise ulaşılamadı (servis kapalı olabilir: terminalde "python service/app.py" açık mı?)' : e.message);
+async function readJSON(r) {                                               // cevap JSON değilse (ör. çöken sunucunun düz
+  try { return await r.json(); } catch { return { detail: `HTTP ${r.status}` }; }   // metin 500'ü) şifreli hata çıkmasın
+}
+const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+
+async function go() {
+  $('go').disabled = true; $('err').textContent = '';
+  const body = { ...bbox, title: bbox.title || '' };
+  let r = await fetch('/api/areas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  let st = await readJSON(r);
+  if (!r.ok) { $('err').textContent = st.detail || 'İstek reddedildi.'; $('go').disabled = false; return; }
+  const id = st.id;
+  // Hazır olana kadar saniyede bir durumu sor. İki durumu ayrıca ele alıyoruz:
+  //  - Ağ kesintisi (servis bir an cevap vermedi): 10 kez üst üste olmadıkça vazgeçme, "bağlantı bekleniyor" yaz.
+  //  - 404: servis yeniden başlatılmış, yarım iş bellekten gitmiş. Eskiden burada sayfa SONSUZA kadar sorup hiçbir
+  //    şey demiyordu (cevapta "state" olmadığı için döngü bitmiyordu). Şimdi söyleyip düğmeyi geri açıyoruz.
+  let misses = 0;
+  while (st.state !== 'hazır') {
+    if (st.state === 'hata') { $('err').textContent = 'Hazırlanamadı: ' + st.error + ' "Analiz et" ile yeniden deneyebilirsin.'; $('go').disabled = false; return; }
+    await sleep(1000);
+    try {
+      r = await fetch(`/api/areas/${id}`, { cache: 'no-cache' });
+    } catch (e) {
+      if (++misses >= 10) throw e;                                         // ~10 sn hiç cevap yok: vazgeç (aşağıda yazılır)
+      $('err').textContent = `Servisten cevap gelmiyor, bekleniyor (${misses}/10)…`;
+      continue;
+    }
+    misses = 0; $('err').textContent = '';
+    if (r.status === 404) {
+      $('err').textContent = 'Servis yeniden başlatılmış ve yarım kalan hazırlık kaybolmuş. "Analiz et" ile yeniden başlat.';
+      $('go').disabled = false; return;
+    }
+    st = await readJSON(r);
+    if (!r.ok) { $('err').textContent = 'Durum alınamadı: ' + st.detail; $('go').disabled = false; return; }
+    showSteps(st);
+  }
+  location.href = `viewer.html?area=${id}`;                               // 3D görünüme geç
+}
+$('go').addEventListener('click', () => go().catch((e) => { $('err').textContent = 'Hazırlık izlenemedi: ' + netErr(e); $('go').disabled = false; }));
+
+// Daha önce hazırlanmış alanlar. Dört durum birbirinden ayrı görünür: yükleniyor / liste / "henüz yok" / hata.
+// Eskiden hata sessizce yutuluyordu: servis kapalıyken de "Henüz yok." yazıyordu, yani hiç alan yok sanılıyordu.
+async function loadAreas() {
+  $('areas').innerHTML = '<div class="hint">Liste yükleniyor…</div>';
+  try {
+    const r = await fetch('/api/areas', { cache: 'no-cache' });                    // eski listeyi önbellekten verme
+    const list = await readJSON(r);
+    if (!r.ok) throw new Error(list.detail);
+    if (!list.length) { $('areas').innerHTML = '<div class="hint">Henüz hazırlanmış alan yok.</div>'; return; }
+    $('areas').innerHTML = list.map((a) => `<a href="viewer.html?area=${a.id}">${a.title || a.id}
+      <span>· ${fmt(a.size_km[0])} × ${fmt(a.size_km[1])} km</span></a>`).join('');
+    for (const a of list) {                                                // haritada ince çerçeveyle göster
+      L.rectangle([[a.bbox.south, a.bbox.west], [a.bbox.north, a.bbox.east]], { color: '#1f2328', weight: 1, fill: false, dashArray: '4 4' })
+        .bindTooltip(a.title || a.id).addTo(map);
+    }
+  } catch (e) {
+    $('areas').innerHTML = `<div class="err">Liste alınamadı: ${netErr(e)}. Bu, "hiç alan yok" demek değil.</div>
+      <button class="btn" id="areasRetry" style="margin-top:6px">Yeniden dene</button>`;
+    $('areasRetry').addEventListener('click', loadAreas);
+  }
+}
+loadAreas();
+</script>
+</body>
+</html>

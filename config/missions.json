@@ -1,0 +1,65 @@
+{
+  "_aciklama": "GÖREV PROFİLLERİ. Aracın fiziksel kabiliyeti config/mobility.json'da (araç ne YAPABİLİR?). Bu dosya birliğin o görevde nasıl hareket etmeyi SEÇTİĞİNİ tutar: tempo, araç aralığı, mola, ek pay, tek yön kuralı. Her değerin yanında kaynağı yazılı; kaynağı olmayan her değer açıkça 'varsayım' diye işaretlenir. Okuyan kod: terrain/mission.py (Python), service/static/viewer.html (tarayıcı, /api/missions üzerinden).",
+  "default": "taktik_yol_yuruyusu",
+  "profiles": {
+    "serbest": {
+      "title": "Kısıtsız (yalnız araç kabiliyeti)",
+      "aciklama": "Tempo sınırı yok: araç her yerde arazinin ve yolun izin verdiği en yüksek hızla gider. Görev kuralı uygulanmaz; diğer profilleri karşılaştırmak için taban çizgisi.",
+      "tempo_kmh": {
+        "deger": null,
+        "kaynak": "sınır yok"
+      },
+      "aralik_m": {
+        "deger": 50,
+        "kaynak": "varsayım: FM 71-123 Ek A'daki açık kol aralığının (50–100 m) alt ucu"
+      },
+      "arac_sayisi": {
+        "deger": 20,
+        "kaynak": "varsayım"
+      },
+      "mola": {
+        "deger": null,
+        "kaynak": "mola yok"
+      },
+      "ek_pay_dk_25_arac": {
+        "deger": 0,
+        "kaynak": "ek pay yok"
+      },
+      "tek_yon_kurali": {
+        "deger": false,
+        "kaynak": "kural yok: yalnız fiziksel engeller (refüj, köprü) geçerli; tek yönlü yollar iki yönlü sayılır"
+      }
+    },
+    "taktik_yol_yuruyusu": {
+      "title": "Taktik yol yürüyüşü",
+      "aciklama": "Birlik muharebeye hazır düzende intikal eder; yürüyüş sırasında ya da varıştan hemen sonra temas mümkündür (FM 71-123 Ek A). Tempo ve aralık, kitaptaki gündüz için verilen örnek birlik talimatından.",
+      "tempo_kmh": {
+        "deger": 24,
+        "kaynak": "FM 71-123 Ek A: örnek birlik talimatı, gündüz hızı 24 km/sa"
+      },
+      "aralik_m": {
+        "deger": 100,
+        "kaynak": "FM 71-123 Ek A: örnek birlik talimatı, gündüz araç aralığı 100 m (km'de 10 araç)"
+      },
+      "arac_sayisi": {
+        "deger": 20,
+        "kaynak": "varsayım: kaynak araç sayısı vermiyor"
+      },
+      "mola": {
+        "deger": {
+          "her_dk": 120,
+          "sure_dk": 10
+        },
+        "kaynak": "FM 71-123 Ek A: örnek birlik talimatı, 2 saatte bir 10 dakika kısa mola"
+      },
+      "ek_pay_dk_25_arac": {
+        "deger": 1,
+        "kaynak": "FM 71-123 Ek A: her 25 araç için geçiş süresine 1 dk eklenir; artan 13 ve üstü araç için de 1 dk"
+      },
+      "tek_yon_kurali": {
+        "deger": true,
+        "kaynak": "varsayım: yol yürüyüşü mevcut yol düzenine uyularak yapılır; FM 71-123 Ek A'da tek yönlü yollar için açık bir hüküm bulamadık"
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+ataturk-1925.jpg
+================
+Ne:        Mustafa Kemal Atatürk, Ağustos 1925. Siperlikli askerî şapka, üniforma.
+Asıl kaynak: T.C. Genelkurmay Başkanlığı yayını
+           (Commons'taki kaynak bağlantısı: https://www.calameo.com/read/005565394bf18f988d50c)
+İndirildiği yer: Wikimedia Commons
+           https://commons.wikimedia.org/wiki/File:Atat%C3%BCrk_(AI-assisted).jpg
+Lisans:    Kamu malı (PD-Turkey). Türkiye'de fotoğrafların koruma süresi dolmuş.
+Boyut:     1280×1360 piksel, 285 704 bayt
+İndirme:   10 Aralık 2026
+
+DÜRÜST NOT: Commons'taki bu kopya, dosya açıklamasında yazdığı üzere yapay zekâyla
+netleştirilmiş ("Görselin AI ile kalitesi arttırıldı"). Fotoğrafın kendisi gerçek; ama
+cilt dokusu, işlemeler gibi ince ayrıntılar yazılımın tamamlamasıdır, asıl baskıda
+bire bir böyle değildir. İşlenmemiş aslını Commons'ta bulamadık. Açılış sahnesinde
+ekranda açıklama yazısı yok; bu not burada ve docs/06-servis.md'de duruyor.

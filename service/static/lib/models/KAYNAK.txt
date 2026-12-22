@@ -1,0 +1,9 @@
+glock.obj
+  Model: "High Poly Glock-18 (No-Textures)" — yazar: locarem
+  Sayfa: https://opengameart.org/content/high-poly-glock-18-no-textures
+  Dosya: https://opengameart.org/sites/default/files/Glock_HighPoly.obj (dosyanın asıl adı Glock_HighPoly.obj)
+  Lisans: CC0 1.0 (kamu malı) — ticari kullanım dahil serbest, kaynak gösterme zorunlu değil (yine de yazıyoruz).
+  Boyut: 2.074.202 bayt, ~15.366 köşe, ~15.303 yüz. Dokusuz (malzemeler acilis.html içinde veriliyor).
+  İndirme tarihi: 10.12.2026
+  Kullanıldığı yer: service/static/acilis.html (açılış sahnesindeki tabanca)
+  Not: Modelde marka yazısı ya da logo yok. Ölçek, namlu deliği 9 mm kurşuna oturacak şekilde ayarlandı (1 birim ≈ 2,7 cm).

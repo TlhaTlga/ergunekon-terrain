@@ -1,0 +1,10 @@
+__pycache__/
+.venv/
+.pytest_cache/
+# indirilen ve üretilen veriler depoya girmez; komutla yeniden üretilebilir
+data/
+.DS_Store
+.idea/
+# açılış tasarlanırken kalan, uygulamanın kullanmadığı denemeler: bilgisayarda durur, depoya girmez
+service/static/intro.js
+service/static/ornek-*.html

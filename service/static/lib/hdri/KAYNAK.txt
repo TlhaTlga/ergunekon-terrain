@@ -1,0 +1,8 @@
+studio_small_09_1k.hdr
+Kaynak : Poly Haven, https://polyhaven.com/a/studio_small_09
+Lisans : CC0 (kamu malı; kaynak göstermek zorunlu değil, yine de yazıyoruz)
+İndirme: 10 Aralık 2026, 1k çözünürlük, 1.615.248 bayt
+Kullanım: acilis.html, metal yüzeylerin yansıttığı ortam ışığı (görüntüde arka plan olarak görünmez)
+
+../jsm/ altındaki dosyalar: three.js 0.171.0 examples/jsm (MIT lisansı, bkz. ../THREE-LICENSE.txt),
+cdn.jsdelivr.net/npm/three@0.171.0 adresinden indirildi.

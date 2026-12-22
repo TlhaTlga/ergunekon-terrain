@@ -1,0 +1,16 @@
+{
+  "name": "ankara_dogu",
+  "title": "Ankara doğusu (Hasanoğlan çevresi)",
+  "bbox": { "west": 32.85, "south": 39.85, "east": 33.25, "north": 40.05 },
+  "resolution_m": 30,
+  "observer": {
+    "lat": 39.95,
+    "lon": 33.10,
+    "height_m": 1.7,
+    "snap_to_highest_within_m": 300
+  },
+  "viewshed": {
+    "max_distance_m": 20000,
+    "target_height_m": 0.0
+  }
+}
